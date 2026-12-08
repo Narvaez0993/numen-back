@@ -72,6 +72,14 @@ class Movement:
     charge from being registered twice. Never accepted from a request body — only
     the subscriptions module sets it, through its own port.
     """
+    pocket_id: str | None = None
+    """The pocket of the source account this expense came out of, if the user said so.
+
+    Only an **expense out of an account** can carry one (`ensure_pocket`): a pocket is a
+    slice of an account, and a pocket's spending is nothing but the expenses that name
+    it — which is why it is a plain id on the movement and not a second ledger. Deleting
+    or editing the expense therefore fixes the pocket for free.
+    """
 
     @classmethod
     def create(
@@ -89,6 +97,7 @@ class Movement:
         captured_via: CapturedVia,
         created_at: datetime,
         subscription_id: str | None = None,
+        pocket_id: str | None = None,
     ) -> "Movement":
         return cls(
             id=str(uuid4()),
@@ -104,6 +113,7 @@ class Movement:
             captured_via=captured_via,
             created_at=created_at,
             subscription_id=subscription_id,
+            pocket_id=pocket_id,
         )
 
     def deltas(self) -> tuple[tuple[SourceRef, int], ...]:
@@ -145,9 +155,16 @@ class Movement:
         destination: SourceRef | None = None,
         category_id: str | None = None,
         occurred_on: str | None = None,
+        pocket_id: str | None = None,
+        clear_pocket: bool = False,
     ) -> "Movement":
         """A new version of this movement. `type` never changes: switching an
-        expense into a transfer is a different movement, not an edit."""
+        expense into a transfer is a different movement, not an edit.
+
+        `None` means "leave it" everywhere, so taking a pocket **off** needs its own flag
+        (`clear_pocket`): the same convention the other modules use to clear a nullable
+        field (`clear_due_on`, `clear_target_date`)."""
+        kept_pocket = self.pocket_id if pocket_id is None else pocket_id
         return replace(
             self,
             description=self.description if description is None else description,
@@ -156,4 +173,5 @@ class Movement:
             destination=self.destination if destination is None else destination,
             category_id=self.category_id if category_id is None else category_id,
             occurred_on=self.occurred_on if occurred_on is None else occurred_on,
+            pocket_id=None if clear_pocket else kept_pocket,
         )

@@ -20,6 +20,7 @@ from .fakes import (
     CURRENCY,
     TODAY,
     FakeCategoryLookup,
+    FakePocketLookup,
     FakeSourceLedger,
     FixedClock,
     ImmediateUnitOfWork,
@@ -34,7 +35,11 @@ def build(ledger: FakeSourceLedger) -> CreateMovementUseCase:
     return CreateMovementUseCase(
         movement_repository=InMemoryMovementRepository(),
         source_ledger=ledger,
-        references=MovementReferences(source_ledger=ledger, category_lookup=FakeCategoryLookup()),
+        references=MovementReferences(
+            source_ledger=ledger,
+            category_lookup=FakeCategoryLookup(),
+            pocket_lookup=FakePocketLookup(),
+        ),
         idempotency_store=InMemoryIdempotencyStore(),
         unit_of_work=ImmediateUnitOfWork(),
         clock=FixedClock(),
@@ -207,7 +212,11 @@ async def test_the_whole_write_runs_inside_one_unit_of_work() -> None:
     use_case = CreateMovementUseCase(
         movement_repository=InMemoryMovementRepository(),
         source_ledger=ledger,
-        references=MovementReferences(source_ledger=ledger, category_lookup=FakeCategoryLookup()),
+        references=MovementReferences(
+            source_ledger=ledger,
+            category_lookup=FakeCategoryLookup(),
+            pocket_lookup=FakePocketLookup(),
+        ),
         idempotency_store=InMemoryIdempotencyStore(),
         unit_of_work=unit_of_work,
         clock=FixedClock(),
@@ -235,7 +244,11 @@ async def test_the_movement_is_stored_with_a_positive_amount_and_its_currency() 
     use_case = CreateMovementUseCase(
         movement_repository=repository,
         source_ledger=ledger,
-        references=MovementReferences(source_ledger=ledger, category_lookup=FakeCategoryLookup()),
+        references=MovementReferences(
+            source_ledger=ledger,
+            category_lookup=FakeCategoryLookup(),
+            pocket_lookup=FakePocketLookup(),
+        ),
         idempotency_store=InMemoryIdempotencyStore(),
         unit_of_work=ImmediateUnitOfWork(),
         clock=FixedClock(),
@@ -264,7 +277,11 @@ async def test_hu16_an_instalment_purchase_is_one_expense_and_each_instalment_a_
     use_case = CreateMovementUseCase(
         movement_repository=repository,
         source_ledger=ledger,
-        references=MovementReferences(source_ledger=ledger, category_lookup=FakeCategoryLookup()),
+        references=MovementReferences(
+            source_ledger=ledger,
+            category_lookup=FakeCategoryLookup(),
+            pocket_lookup=FakePocketLookup(),
+        ),
         idempotency_store=InMemoryIdempotencyStore(),
         unit_of_work=ImmediateUnitOfWork(),
         clock=FixedClock(),

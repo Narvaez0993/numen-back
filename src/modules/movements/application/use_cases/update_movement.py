@@ -18,6 +18,7 @@ from src.modules.movements.domain.validation import (
     ensure_amount,
     ensure_not_future,
     ensure_occurred_on,
+    ensure_pocket_shape,
     ensure_shape,
 )
 from src.shared.application.ports.clock import Clock
@@ -52,6 +53,14 @@ class UpdateMovementUseCase:
             input_dto.user_id, updated.currency, updated.source, updated.destination
         )
         await self.references.ensure_category(input_dto.user_id, updated.category_id, updated.type)
+        ensure_pocket_shape(updated.type, updated.source, updated.pocket_id)
+        if updated.pocket_id != current.pocket_id or updated.source != current.source:
+            # Only when the pocket or the account it must belong to changed: an expense
+            # whose pocket was deleted since must stay editable (its description, its
+            # amount) — the stale id is history, not a new claim.
+            await self.references.ensure_pocket(
+                input_dto.user_id, updated.pocket_id, updated.source
+            )
 
         money_moved = current.deltas() != updated.deltas()
 
@@ -84,6 +93,8 @@ class UpdateMovementUseCase:
             ),
             category_id=input_dto.category_id,
             occurred_on=occurred_on,
+            pocket_id=input_dto.pocket_id,
+            clear_pocket=input_dto.clear_pocket,
         )
 
     @staticmethod

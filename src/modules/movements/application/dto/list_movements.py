@@ -12,6 +12,7 @@ class ListMovementsInputDTO(BaseModel):
     type: str | None = None
     source_id: str | None = None
     category_id: str | None = None
+    pocket_id: str | None = None
     limit: int = 100
 
 

@@ -11,6 +11,7 @@ from tests.unit.assistant.fakes import PLAN_LIMITS, FakeUsageCounters
 
 from .fakes import (
     FakeCategoryLookup,
+    FakePocketLookup,
     FakeSourceLedger,
     FixedClock,
     ImmediateUnitOfWork,
@@ -43,7 +44,11 @@ async def test_hu13_a_manual_expense_is_saved_and_no_usage_counter_moves() -> No
     use_case = CreateMovementUseCase(
         movement_repository=repository,
         source_ledger=ledger,
-        references=MovementReferences(source_ledger=ledger, category_lookup=FakeCategoryLookup()),
+        references=MovementReferences(
+            source_ledger=ledger,
+            category_lookup=FakeCategoryLookup(),
+            pocket_lookup=FakePocketLookup(),
+        ),
         idempotency_store=InMemoryIdempotencyStore(),
         unit_of_work=ImmediateUnitOfWork(),
         clock=FixedClock(),

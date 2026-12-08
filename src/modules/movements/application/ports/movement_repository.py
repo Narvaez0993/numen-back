@@ -15,6 +15,7 @@ class MovementQuery:
     type: MovementType | None = None
     source_id: str | None = None
     category_id: str | None = None
+    pocket_id: str | None = None
     limit: int = 100
 
 
@@ -37,6 +38,26 @@ class CategorySpend:
     """
 
     category_id: str | None
+    spent: int
+    count: int
+
+
+@dataclass(frozen=True)
+class PocketSpend:
+    """Expenses carrying a pocket's id, grouped by pocket. Pockets with no expense in
+    the range are absent."""
+
+    pocket_id: str
+    spent: int
+    count: int
+
+
+@dataclass(frozen=True)
+class AccountSpend:
+    """Expenses **paid from** an account, grouped by account — the cards' charges and a
+    debt's write-off have another source type and never land here."""
+
+    account_id: str
     spent: int
     count: int
 
@@ -122,6 +143,25 @@ class MovementRepository(Protocol):
         self, user_id: UUID, date_from: str, date_to: str
     ) -> list[CategorySpend]:
         """Expenses grouped by category, biggest first."""
+        ...
+
+    async def spend_by_pocket(
+        self,
+        user_id: UUID,
+        date_from: str | None,
+        date_to: str | None,
+        pocket_ids: list[str] | None = None,
+    ) -> list[PocketSpend]:
+        """Expenses grouped by `pocket_id`, biggest first. **Either bound may be left
+        out**: no bounds is all time, which is how a pocket's balance is measured (what it
+        was given is not monthly, so what it spent cannot be either). `pocket_ids` narrows
+        the group to the pockets asked for."""
+        ...
+
+    async def spend_by_account(
+        self, user_id: UUID, date_from: str, date_to: str
+    ) -> list[AccountSpend]:
+        """Expenses grouped by the account they were paid from, biggest first."""
         ...
 
     async def spend_by_day(self, user_id: UUID, date_from: str, date_to: str) -> list[DaySpend]:

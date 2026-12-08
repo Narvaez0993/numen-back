@@ -16,6 +16,7 @@ from src.modules.movements.domain.entities.movement import SourceRef
 from .fakes import (
     CURRENCY,
     FakeCategoryLookup,
+    FakePocketLookup,
     FakeSourceLedger,
     FixedClock,
     ImmediateUnitOfWork,
@@ -50,7 +51,11 @@ async def test_hu24_deleting_a_contribution_returns_the_money_and_lowers_the_sav
     creator = CreateMovementUseCase(
         movement_repository=repository,
         source_ledger=ledger,
-        references=MovementReferences(source_ledger=ledger, category_lookup=FakeCategoryLookup()),
+        references=MovementReferences(
+            source_ledger=ledger,
+            category_lookup=FakeCategoryLookup(),
+            pocket_lookup=FakePocketLookup(),
+        ),
         idempotency_store=InMemoryIdempotencyStore(),
         unit_of_work=ImmediateUnitOfWork(),
         clock=FixedClock(),
