@@ -33,7 +33,8 @@ class GetCategoryCapsUseCase:
         if not watched:
             return []
 
-        period = MonthPeriod.containing(date.fromisoformat(input_dto.today))
+        today = date.fromisoformat(input_dto.today)
+        period = MonthPeriod.containing(today)
         by_category = await self.spend_reader.by_category(
             input_dto.user_id, period.first_day, period.last_day
         )
@@ -49,6 +50,7 @@ class GetCategoryCapsUseCase:
                     days_left=period.days_left,
                     days_elapsed=period.days_elapsed,
                     total_days=period.total_days,
+                    today=today,
                 ),
             )
             for cap in watched

@@ -30,6 +30,10 @@ class CapDTO(BaseModel):
 
     `remaining` goes negative and `over` stays `null` while the month closes inside the
     cap: the client only alarms about a real number.
+
+    `runs_out_on` (`YYYY-MM-DD`) is the day the cap is spent at the current pace, `null`
+    when it lasts the month, when the month is too young to say, or when it is already
+    spent.
     """
 
     id: str
@@ -40,6 +44,7 @@ class CapDTO(BaseModel):
     per_day: int | None
     projected: int | None
     over: int | None
+    runs_out_on: str | None = None
 
     @classmethod
     def build(cls, budget: Budget, cap: CapProgress) -> "CapDTO":
@@ -52,4 +57,5 @@ class CapDTO(BaseModel):
             per_day=cap.per_day,
             projected=cap.projected,
             over=cap.over,
+            runs_out_on=None if cap.runs_out_on is None else cap.runs_out_on.isoformat(),
         )

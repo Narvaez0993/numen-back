@@ -44,6 +44,9 @@ class CapResponse(BaseModel):
     """Where the month closes at the current rate; `null` in its first days."""
     over: int | None
     """How much past the cap it would close; `null` when it closes inside."""
+    runs_out_on: str | None = None
+    """`YYYY-MM-DD`: the day the cap is spent if the month keeps its pace. `null` when it
+    lasts the month, in the first days, or once it is already spent."""
 
 
 class MerchantResponse(BaseModel):
