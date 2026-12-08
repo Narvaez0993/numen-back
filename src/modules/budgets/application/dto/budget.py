@@ -11,6 +11,8 @@ class BudgetDTO(BaseModel):
     id: str
     scope: str
     category_id: str | None
+    pocket_id: str | None = None
+    account_id: str | None = None
     target: int
     since: str
 
@@ -20,6 +22,8 @@ class BudgetDTO(BaseModel):
             id=budget.id,
             scope=budget.scope,
             category_id=budget.category_id,
+            pocket_id=budget.pocket_id,
+            account_id=budget.account_id,
             target=budget.target,
             since=budget.since,
         )

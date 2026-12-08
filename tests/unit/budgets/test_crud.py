@@ -24,8 +24,10 @@ from src.modules.budgets.domain.errors import (
 
 from .fakes import (
     TODAY,
+    FakeAccountReader,
     FakeBudgetRepository,
     FakeCategoryReader,
+    FakePocketReader,
     budget,
     new_user_id,
 )
@@ -36,10 +38,14 @@ FREE_CATEGORY_LIMIT = 2
 def creator(
     repository: FakeBudgetRepository,
     categories: FakeCategoryReader | None = None,
+    pockets: FakePocketReader | None = None,
+    accounts: FakeAccountReader | None = None,
 ) -> CreateBudgetUseCase:
     return CreateBudgetUseCase(
         budget_repository=repository,
         category_reader=categories or FakeCategoryReader(),
+        pocket_reader=pockets or FakePocketReader(),
+        account_reader=accounts or FakeAccountReader(),
         category_free_limit=FREE_CATEGORY_LIMIT,
     )
 
@@ -50,6 +56,8 @@ async def create(
     user_id,
     scope: str = "global",
     category_id: str | None = None,
+    pocket_id: str | None = None,
+    account_id: str | None = None,
     target: int = 3_000_000,
     tier: str = "free",
     today: str = TODAY,
@@ -61,6 +69,8 @@ async def create(
             today=today,
             scope=scope,
             category_id=category_id,
+            pocket_id=pocket_id,
+            account_id=account_id,
             target=target,
         )
     )

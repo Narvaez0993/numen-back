@@ -15,6 +15,8 @@ from src.modules.budgets.adapters.outbound.spend.movements_spend_reader import (
 )
 from src.modules.budgets.application.dto.budget_commands import GlobalCapInputDTO
 from src.modules.budgets.application.use_cases.get_global_cap import GetGlobalCapUseCase
+from src.modules.movements.application.use_cases.get_account_spend import GetAccountSpendUseCase
+from src.modules.movements.application.use_cases.get_pocket_spend import GetPocketSpendUseCase
 from src.modules.movements.application.use_cases.get_top_merchants import GetTopMerchantsUseCase
 from src.modules.movements.application.use_cases.summarize_movements import (
     SummarizeMovementsUseCase,
@@ -48,6 +50,8 @@ def cap_reader(movements: InMemoryMovementRepository, budgets: FakeBudgetReposit
     reader = MovementsSpendReader(
         summarize_movements=SummarizeMovementsUseCase(movement_repository=movements),
         get_top_merchants=GetTopMerchantsUseCase(movement_repository=movements),
+        get_pocket_spend=GetPocketSpendUseCase(movement_repository=movements),
+        get_account_spend=GetAccountSpendUseCase(movement_repository=movements),
     )
     return GetGlobalCapUseCase(budget_repository=budgets, spend_reader=reader)
 

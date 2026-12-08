@@ -55,21 +55,63 @@ class CategoryCapDTO(CapDTO):
         )
 
 
+class PocketCapDTO(CapDTO):
+    """A pocket cap. Travels with the ids, never the names: the client resolves both from
+    the accounts overview it already has (and groups pockets by `account_id`)."""
+
+    pocket_id: str
+    account_id: str
+    count: int
+
+    @classmethod
+    def for_pocket(
+        cls, budget: Budget, cap: CapProgress, *, account_id: str, count: int
+    ) -> "PocketCapDTO":
+        return cls(
+            **CapDTO.build(budget, cap).model_dump(),
+            pocket_id=str(budget.pocket_id),
+            account_id=account_id,
+            count=count,
+        )
+
+
+class AccountCapDTO(CapDTO):
+    """An account cap: what leaves the account in the month, pockets included."""
+
+    account_id: str
+    count: int
+
+    @classmethod
+    def for_account(cls, budget: Budget, cap: CapProgress, *, count: int) -> "AccountCapDTO":
+        return cls(
+            **CapDTO.build(budget, cap).model_dump(),
+            account_id=str(budget.account_id),
+            count=count,
+        )
+
+
 class BudgetsSnapshotDTO(BaseModel):
-    """The Presupuestos screen in one read.
+    """The Topes screen in one read.
 
-    `month` is the global ceiling — `null` for someone who has not set one, so the
-    screen shows its empty state instead of a $0 cap they would appear to have blown on
-    day one.
+    `month` is the global ceiling — `null` for someone who has not set one (the product
+    no longer offers it, so that is now the usual case), and the screen never shows a $0
+    cap they would appear to have blown on day one.
 
-    The caps are **not additive**: each category cap warns about its own spending while
-    every expense still counts against `month`. Summing them would invent a budget the
-    user never set.
+    The caps are **not additive**: each one warns about its own spending, and an expense
+    that fits a category, a pocket and an account counts in all three. Summing them would
+    invent a budget the user never set. `pockets` and `accounts` leave out the caps whose
+    pocket or account no longer exists.
+
+    `total_days` is the month's length: with `days_elapsed` it places today's pace on the
+    bar without the client doing calendar arithmetic.
     """
 
     currency: str
     period: str
     days_left: int
     days_elapsed: int
+    total_days: int
     month: CapDTO | None
     categories: list[CategoryCapDTO]
+    pockets: list[PocketCapDTO]
+    accounts: list[AccountCapDTO]
