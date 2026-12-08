@@ -189,7 +189,11 @@ def spend(category_id: str | None, amount: int, count: int = 1) -> CategorySpend
 
 
 def recent_movement(
-    *, id: str = "mov-1", type: str = "expense", amount: int = 10_000
+    *,
+    id: str = "mov-1",
+    type: str = "expense",
+    amount: int = 10_000,
+    pocket_id: str | None = None,
 ) -> RecentMovementView:
     return RecentMovementView(
         id=id,
@@ -205,6 +209,7 @@ def recent_movement(
         occurred_on="2026-07-25",
         captured_via="manual",
         subscription_id=None,
+        pocket_id=pocket_id,
     )
 
 
