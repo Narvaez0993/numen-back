@@ -14,6 +14,9 @@ from src.modules.accounts.adapters.outbound.persistence.documents.account_docume
 from src.modules.accounts.adapters.outbound.persistence.documents.credit_card_document import (
     CreditCardDocument,
 )
+from src.modules.accounts.adapters.outbound.persistence.documents.pocket_document import (
+    PocketDocument,
+)
 from src.modules.assistant.adapters.outbound.persistence.documents.action_log_document import (
     AIActionLogDocument,
 )
@@ -80,6 +83,7 @@ ALL_DOCUMENTS: list[type[Document]] = [
     CategoryDocument,
     AccountDocument,
     CreditCardDocument,
+    PocketDocument,
     MovementDocument,
     IdempotencyKeyDocument,
     SubscriptionDocument,

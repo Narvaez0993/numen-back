@@ -19,6 +19,9 @@ from src.modules.accounts.adapters.outbound.persistence.repositories.mongo_accou
 from src.modules.accounts.adapters.outbound.persistence.repositories.mongo_credit_card_repository import (  # noqa: E501
     MongoCreditCardRepository,
 )
+from src.modules.accounts.adapters.outbound.persistence.repositories.mongo_pocket_repository import (  # noqa: E501
+    MongoPocketRepository,
+)
 from src.modules.movements.adapters.outbound.ledger.accounts_source_ledger import (
     AccountsSourceLedger,
 )
@@ -27,6 +30,9 @@ from src.modules.movements.adapters.outbound.persistence.repositories.mongo_idem
 )
 from src.modules.movements.adapters.outbound.persistence.repositories.mongo_movement_repository import (  # noqa: E501
     MongoMovementRepository,
+)
+from src.modules.movements.adapters.outbound.pockets.accounts_pocket_lookup import (
+    AccountsPocketLookup,
 )
 from src.modules.movements.application.dto.list_movements import ListMovementsInputDTO
 from src.modules.movements.application.ports.movement_repository import MovementQuery
@@ -71,6 +77,7 @@ class Stack:
     def __init__(self, client: AsyncMongoClient[Any]) -> None:
         self.accounts = MongoAccountRepository()
         self.cards = MongoCreditCardRepository()
+        self.pockets = MongoPocketRepository()
         self.movements = MongoMovementRepository()
         self.idempotency = MongoIdempotencyStore()
         self.ledger = AccountsSourceLedger(
@@ -84,7 +91,9 @@ class Stack:
             movement_repository=self.movements,
             source_ledger=ledger,
             references=MovementReferences(
-                source_ledger=ledger, category_lookup=FakeCategoryLookup()
+                source_ledger=ledger,
+                category_lookup=FakeCategoryLookup(),
+                pocket_lookup=AccountsPocketLookup(pocket_repository=self.pockets),
             ),
             idempotency_store=self.idempotency,
             unit_of_work=self.unit_of_work,
