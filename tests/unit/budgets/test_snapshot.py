@@ -23,7 +23,9 @@ from .fakes import (
     DAYS_ELAPSED,
     DAYS_LEFT,
     TODAY,
+    FakeAccountReader,
     FakeBudgetRepository,
+    FakePocketReader,
     FakeSpendReader,
     budget,
     merchant,
@@ -32,9 +34,18 @@ from .fakes import (
 )
 
 
-async def snapshot(repository: FakeBudgetRepository, spending: FakeSpendReader, user_id):
+async def snapshot(
+    repository: FakeBudgetRepository,
+    spending: FakeSpendReader,
+    user_id,
+    pockets: FakePocketReader | None = None,
+    accounts: FakeAccountReader | None = None,
+):
     return await GetBudgetsSnapshotUseCase(
-        budget_repository=repository, spend_reader=spending
+        budget_repository=repository,
+        spend_reader=spending,
+        pocket_reader=pockets or FakePocketReader(),
+        account_reader=accounts or FakeAccountReader(),
     ).execute(BudgetsSnapshotInputDTO(user_id=user_id, currency=CURRENCY, today=TODAY))
 
 

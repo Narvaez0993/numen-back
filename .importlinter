@@ -150,6 +150,27 @@ forbidden_modules =
     src.modules.accounts.adapters.inbound
 allow_indirect_imports = True
 
+# A pocket's spending is nothing but the expenses that name it, so `accounts` has to ask
+# movements for it. The hexagon says so through `PocketSpendReader`, and only the
+# outermost adapter knows the answer comes from `movements` — which is what keeps the
+# dependency one-directional in the hexagons (movements reads pockets back the same way,
+# through `PocketLookup`).
+[importlinter:contract:accounts-hexagon-independent-of-siblings]
+name = accounts — the hexagon cannot import sibling modules (only its adapters may)
+type = forbidden
+source_modules =
+    src.modules.accounts.domain
+    src.modules.accounts.application
+forbidden_modules =
+    src.modules.movements
+    src.modules.categories
+    src.modules.budgets
+    src.modules.subscriptions
+    src.modules.debts
+    src.modules.goals
+    src.modules.auth
+    src.modules.assistant
+
 [importlinter:contract:movements-hexagonal-layers]
 name = movements module — hexagonal layers (adapters → application → domain)
 type = layers

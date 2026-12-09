@@ -21,6 +21,20 @@ class MerchantSpendView:
     count: int
 
 
+@dataclass(frozen=True)
+class PocketSpendView:
+    pocket_id: str
+    spent: int
+    count: int
+
+
+@dataclass(frozen=True)
+class AccountSpendView:
+    account_id: str
+    spent: int
+    count: int
+
+
 class SpendReader(Protocol):
     """Outbound port: what a period cost, read from wherever movements live.
 
@@ -37,6 +51,16 @@ class SpendReader(Protocol):
     async def by_category(
         self, user_id: UUID, date_from: str, date_to: str
     ) -> list[CategorySpendView]: ...
+
+    async def by_pocket(self, user_id: UUID, date_from: str, date_to: str) -> list[PocketSpendView]:
+        """Expenses of the range that carry a pocket's id, grouped by pocket."""
+        ...
+
+    async def by_account(
+        self, user_id: UUID, date_from: str, date_to: str
+    ) -> list[AccountSpendView]:
+        """Expenses of the range paid from an account, grouped by account."""
+        ...
 
     async def top_merchants(
         self,

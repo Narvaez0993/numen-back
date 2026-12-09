@@ -2,8 +2,10 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from src.modules.budgets.application.ports.spend_reader import (
+    AccountSpendView,
     CategorySpendView,
     MerchantSpendView,
+    PocketSpendView,
 )
 from src.modules.budgets.domain.entities.budget import Budget, Scope
 
@@ -17,8 +19,8 @@ TOTAL_DAYS = 31
 
 
 class FakeBudgetRepository:
-    """Enforces the unique `(user, scope, category)` the index enforces, so a test that
-    passes here cannot pass only because the store was lenient."""
+    """Enforces the unique `(user, scope, category, pocket, account)` the index enforces,
+    so a test that passes here cannot pass only because the store was lenient."""
 
     def __init__(self, budgets: list[Budget] | None = None) -> None:
         self.budgets = list(budgets or [])
@@ -59,6 +61,8 @@ class FakeBudgetRepository:
             if b.user_id == budget.user_id
             and b.scope == budget.scope
             and b.category_id == budget.category_id
+            and b.pocket_id == budget.pocket_id
+            and b.account_id == budget.account_id
         ]
         if clash:
             raise AssertionError("the unique index would have rejected this insert")
@@ -76,9 +80,14 @@ class FakeSpendReader:
         self,
         *,
         by_category: list[CategorySpendView] | None = None,
+        by_pocket: list[PocketSpendView] | None = None,
+        by_account: list[AccountSpendView] | None = None,
         merchants: dict[str | None, list[MerchantSpendView]] | None = None,
     ) -> None:
         self.rows = list(by_category or [])
+        self.pocket_rows = list(by_pocket or [])
+        self.account_rows = list(by_account or [])
+        self.grouped: list[str] = []
         self.merchants = merchants or {}
         self.ranges: list[tuple[str, str]] = []
 
@@ -91,6 +100,18 @@ class FakeSpendReader:
     ) -> list[CategorySpendView]:
         self.ranges.append((date_from, date_to))
         return list(self.rows)
+
+    async def by_pocket(self, user_id: UUID, date_from: str, date_to: str) -> list[PocketSpendView]:
+        self.grouped.append("pocket")
+        self.ranges.append((date_from, date_to))
+        return list(self.pocket_rows)
+
+    async def by_account(
+        self, user_id: UUID, date_from: str, date_to: str
+    ) -> list[AccountSpendView]:
+        self.grouped.append("account")
+        self.ranges.append((date_from, date_to))
+        return list(self.account_rows)
 
     async def top_merchants(
         self,
@@ -111,11 +132,31 @@ class FakeCategoryReader:
         return category_id in self.known
 
 
+class FakePocketReader:
+    """`{pocket_id: account_id}` of the pockets that exist (for every user)."""
+
+    def __init__(self, pockets: dict[str, str] | None = None) -> None:
+        self.pockets = dict(pockets or {"bolsillo-mes": "nequi", "bolsillo-ahorro": "nequi"})
+
+    async def accounts_of(self, user_id: UUID, pocket_ids: list[str]) -> dict[str, str]:
+        return {pid: self.pockets[pid] for pid in pocket_ids if pid in self.pockets}
+
+
+class FakeAccountReader:
+    def __init__(self, known: list[str] | None = None) -> None:
+        self.known = known if known is not None else ["nequi", "bancolombia"]
+
+    async def existing(self, user_id: UUID, account_ids: list[str]) -> set[str]:
+        return {aid for aid in account_ids if aid in self.known}
+
+
 def budget(
     *,
     user_id: UUID,
     scope: Scope = "global",
     category_id: str | None = None,
+    pocket_id: str | None = None,
+    account_id: str | None = None,
     target: int = 3_000_000,
     since: str = "2026-07",
 ) -> Budget:
@@ -124,10 +165,20 @@ def budget(
         user_id=user_id,
         scope=scope,
         category_id=category_id,
+        pocket_id=pocket_id,
+        account_id=account_id,
         target=target,
         since=since,
         created_at=FIXED_NOW,
     )
+
+
+def pocket_spend(pocket_id: str, amount: int, count: int = 1) -> PocketSpendView:
+    return PocketSpendView(pocket_id=pocket_id, spent=amount, count=count)
+
+
+def account_spend(account_id: str, amount: int, count: int = 1) -> AccountSpendView:
+    return AccountSpendView(account_id=account_id, spent=amount, count=count)
 
 
 def spend(category_id: str | None, amount: int, count: int = 1) -> CategorySpendView:

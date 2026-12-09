@@ -136,6 +136,7 @@ class RecentMovementDTO(BaseModel):
     occurred_on: str
     captured_via: str
     subscription_id: str | None
+    pocket_id: str | None = None
 
     @classmethod
     def from_view(cls, view: RecentMovementView) -> "RecentMovementDTO":

@@ -26,6 +26,9 @@ class MovementDocument(Document):
     captured_via: str
     # Set only for a movement produced by a subscription charge (see subscriptions).
     subscription_id: str | None = None
+    # The pocket of the source account an expense came out of (see accounts). Absent on
+    # every movement that predates pockets, which reads as `None`.
+    pocket_id: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     class Settings:
@@ -40,5 +43,17 @@ class MovementDocument(Document):
                     ("created_at", pymongo.DESCENDING),
                 ],
                 name="ix_user_date",
+            ),
+            # A pocket's balance sums its expenses over ALL time, and the listing filters
+            # by it: both start at `(user, pocket)`. Partial, because most movements have
+            # no pocket and an index entry per one of them would be pure weight.
+            IndexModel(
+                [
+                    ("user_id", pymongo.ASCENDING),
+                    ("pocket_id", pymongo.ASCENDING),
+                    ("occurred_on", pymongo.DESCENDING),
+                ],
+                name="ix_user_pocket",
+                partialFilterExpression={"pocket_id": {"$type": "string"}},
             ),
         ]

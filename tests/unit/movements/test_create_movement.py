@@ -13,6 +13,7 @@ from src.modules.movements.domain.errors import (
 
 from .fakes import (
     FakeCategoryLookup,
+    FakePocketLookup,
     FakeSourceLedger,
     FixedClock,
     ImmediateUnitOfWork,
@@ -33,7 +34,11 @@ def build(
     return CreateMovementUseCase(
         movement_repository=repository or InMemoryMovementRepository(),
         source_ledger=sources,
-        references=MovementReferences(source_ledger=sources, category_lookup=FakeCategoryLookup()),
+        references=MovementReferences(
+            source_ledger=sources,
+            category_lookup=FakeCategoryLookup(),
+            pocket_lookup=FakePocketLookup(),
+        ),
         idempotency_store=store or InMemoryIdempotencyStore(),
         unit_of_work=ImmediateUnitOfWork(),
         clock=FixedClock(),

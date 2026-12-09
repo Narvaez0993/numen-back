@@ -8,8 +8,10 @@ from src.modules.accounts.application.use_cases.get_accounts_overview import (
 )
 
 from .fakes import (
+    FakePocketSpendReader,
     InMemoryAccountRepository,
     InMemoryCreditCardRepository,
+    InMemoryPocketRepository,
     make_account,
     make_card,
     new_user_id,
@@ -17,9 +19,17 @@ from .fakes import (
 
 
 def build(
-    accounts: InMemoryAccountRepository, cards: InMemoryCreditCardRepository
+    accounts: InMemoryAccountRepository,
+    cards: InMemoryCreditCardRepository,
+    pockets: InMemoryPocketRepository | None = None,
+    spending: FakePocketSpendReader | None = None,
 ) -> GetAccountsOverviewUseCase:
-    return GetAccountsOverviewUseCase(account_repository=accounts, credit_card_repository=cards)
+    return GetAccountsOverviewUseCase(
+        account_repository=accounts,
+        credit_card_repository=cards,
+        pocket_repository=pockets or InMemoryPocketRepository(),
+        pocket_spend_reader=spending or FakePocketSpendReader(),
+    )
 
 
 @pytest.mark.asyncio

@@ -23,6 +23,7 @@ from src.modules.movements.domain.validation import (
     ensure_captured_via,
     ensure_not_future,
     ensure_occurred_on,
+    ensure_pocket_shape,
     ensure_shape,
     ensure_type,
 )
@@ -79,6 +80,7 @@ class CreateMovementUseCase:
         source = build_source_ref(input_dto.source_type, input_dto.source_id)
         destination = self._build_destination(input_dto)
         ensure_shape(movement_type, source, destination, input_dto.category_id)
+        ensure_pocket_shape(movement_type, source, input_dto.pocket_id)
 
         await self.references.ensure_sources(
             input_dto.user_id, input_dto.currency, source, destination
@@ -86,6 +88,7 @@ class CreateMovementUseCase:
         await self.references.ensure_category(
             input_dto.user_id, input_dto.category_id, movement_type
         )
+        await self.references.ensure_pocket(input_dto.user_id, input_dto.pocket_id, source)
 
         occurred_on = ensure_not_future(
             ensure_occurred_on(input_dto.occurred_on), self.clock.now().date()
@@ -103,6 +106,7 @@ class CreateMovementUseCase:
             captured_via=ensure_captured_via(input_dto.captured_via),
             created_at=self.clock.now(),
             subscription_id=input_dto.subscription_id,
+            pocket_id=input_dto.pocket_id,
         )
 
     @staticmethod

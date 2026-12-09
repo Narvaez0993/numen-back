@@ -103,6 +103,23 @@ def ensure_not_future(occurred_on: str, today: date) -> str:
     return occurred_on
 
 
+def ensure_pocket_shape(
+    movement_type: MovementType, source: SourceRef, pocket_id: str | None
+) -> None:
+    """A pocket slices an account, so only an expense **out of an account** can name one.
+
+    Income arriving into a pocket is not a thing (it lands in the account and the user
+    then moves it with «Pasar plata»), and a card holds debt, not money to set aside.
+    Whether the pocket exists and is that account's is a question for the store — see
+    `MovementReferences.ensure_pocket`."""
+    if pocket_id is None:
+        return
+    if not pocket_id.strip():
+        raise InvalidMovementError("Pocket id cannot be empty")
+    if movement_type != "expense" or source.type != "account":
+        raise InvalidMovementError("Only an expense from an account can use a pocket")
+
+
 def build_source_ref(source_type: str, source_id: str) -> SourceRef:
     if source_type not in ALLOWED_SOURCE_TYPES:
         raise InvalidMovementError(f"Invalid source type: {source_type}")

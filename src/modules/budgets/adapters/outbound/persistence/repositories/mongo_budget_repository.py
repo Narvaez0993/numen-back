@@ -11,9 +11,9 @@ from src.shared.adapters.outbound.persistence.mongo import current_session
 class MongoBudgetRepository:
     """Beanie/Mongo implementation of `BudgetRepository`.
 
-    Every read is tenant-scoped, and the `(user_id, scope, category_id)` unique index
-    serves all of them: the user's list is its prefix, and the two `find_*` below hit it
-    exactly.
+    Every read is tenant-scoped, and the `(user_id, scope, category_id, pocket_id,
+    account_id)` unique index serves all of them: the user's list is its prefix, and the
+    two `find_*` below hit it by their leading keys.
     """
 
     async def list_by_user(self, user_id: UUID) -> list[Budget]:
@@ -43,7 +43,7 @@ class MongoBudgetRepository:
         if existing is None:
             await BudgetMapper.to_document(budget).insert(session=session)
             return
-        # Only the number and its stamp can change: scope and category identify the cap.
+        # Only the number and its stamp can change: scope and what it watches identify the cap.
         existing.target = budget.target
         existing.since = budget.since
         await existing.save(session=session)

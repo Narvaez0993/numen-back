@@ -24,6 +24,18 @@ class MovementCategoryNotFoundError(ValidationError):
         super().__init__("Category not found for this movement")
 
 
+class MovementPocketNotFoundError(ValidationError):
+    """The pocket does not exist, is not the caller's, or belongs to another account than
+    the expense's source. One code for all three on purpose: from the client's side they
+    are the same fix (pick a pocket of this account, or none) and it must not learn which
+    pockets other users have."""
+
+    code: ClassVar[str] = "movements.pocket_not_found"
+
+    def __init__(self) -> None:
+        super().__init__("Pocket not found in the source account")
+
+
 class InvalidMovementError(ValidationError):
     code: ClassVar[str] = "movements.invalid"
 

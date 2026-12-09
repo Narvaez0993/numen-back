@@ -13,7 +13,12 @@ from src.modules.accounts.domain.errors import (
     InvalidAccountError,
 )
 
-from .fakes import InMemoryAccountRepository, make_account, new_user_id
+from .fakes import (
+    InMemoryAccountRepository,
+    InMemoryPocketRepository,
+    make_account,
+    new_user_id,
+)
 
 
 @pytest.mark.asyncio
@@ -100,7 +105,9 @@ async def test_deletes_the_account() -> None:
     user_id = new_user_id()
     account = make_account(user_id)
     repository = InMemoryAccountRepository(account)
-    use_case = DeleteAccountUseCase(account_repository=repository)
+    use_case = DeleteAccountUseCase(
+        account_repository=repository, pocket_repository=InMemoryPocketRepository()
+    )
 
     await use_case.execute(DeleteAccountInputDTO(user_id=user_id, account_id=account.id))
 
@@ -112,7 +119,9 @@ async def test_cannot_delete_another_users_account() -> None:
     owner_id = new_user_id()
     account = make_account(owner_id)
     repository = InMemoryAccountRepository(account)
-    use_case = DeleteAccountUseCase(account_repository=repository)
+    use_case = DeleteAccountUseCase(
+        account_repository=repository, pocket_repository=InMemoryPocketRepository()
+    )
 
     with pytest.raises(AccountNotFoundError):
         await use_case.execute(DeleteAccountInputDTO(user_id=new_user_id(), account_id=account.id))

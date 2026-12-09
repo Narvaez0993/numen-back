@@ -29,7 +29,8 @@ class GetGlobalCapUseCase:
         if budget is None:
             return None
 
-        period = MonthPeriod.containing(date.fromisoformat(input_dto.today))
+        today = date.fromisoformat(input_dto.today)
+        period = MonthPeriod.containing(today)
         spent = await self.spend_reader.spent(input_dto.user_id, period.first_day, period.last_day)
         return CapDTO.build(
             budget,
@@ -39,5 +40,6 @@ class GetGlobalCapUseCase:
                 days_left=period.days_left,
                 days_elapsed=period.days_elapsed,
                 total_days=period.total_days,
+                today=today,
             ),
         )

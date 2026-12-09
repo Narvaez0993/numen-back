@@ -44,6 +44,7 @@ class RecentMovementView:
     occurred_on: str
     captured_via: str
     subscription_id: str | None
+    pocket_id: str | None = None
 
 
 @dataclass(frozen=True)

@@ -35,6 +35,7 @@ class MovementMapper:
             captured_via=cast(CapturedVia, doc.captured_via),
             created_at=doc.created_at,
             subscription_id=doc.subscription_id,
+            pocket_id=doc.pocket_id,
         )
 
     @staticmethod
@@ -57,4 +58,5 @@ class MovementMapper:
             captured_via=movement.captured_via,
             created_at=movement.created_at,
             subscription_id=movement.subscription_id,
+            pocket_id=movement.pocket_id,
         )

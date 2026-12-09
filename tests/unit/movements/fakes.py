@@ -7,11 +7,13 @@ from src.modules.movements.application.ports.idempotency_store import (
     IdempotencyConflictError,
 )
 from src.modules.movements.application.ports.movement_repository import (
+    AccountSpend,
     CategorySpend,
     DaySpend,
     GoalFunds,
     MovementQuery,
     MovementTotals,
+    PocketSpend,
 )
 from src.modules.movements.application.ports.source_ledger import SourceSnapshot
 from src.modules.movements.domain.entities.movement import Movement, SourceRef
@@ -56,6 +58,8 @@ class InMemoryMovementRepository:
             found = [m for m in found if m.type == query.type]
         if query.category_id is not None:
             found = [m for m in found if m.category_id == query.category_id]
+        if query.pocket_id is not None:
+            found = [m for m in found if m.pocket_id == query.pocket_id]
         if query.source_id is not None:
             found = [
                 m
@@ -111,6 +115,43 @@ class InMemoryMovementRepository:
                 count=len(items),
             )
             for category_id, items in buckets.items()
+        ]
+        return sorted(spends, key=lambda s: s.spent, reverse=True)
+
+    async def spend_by_pocket(
+        self,
+        user_id: UUID,
+        date_from: str | None,
+        date_to: str | None,
+        pocket_ids: list[str] | None = None,
+    ) -> list[PocketSpend]:
+        buckets: dict[str, list[Movement]] = {}
+        for m in self.movements:
+            if m.user_id != user_id or m.type != "expense" or m.pocket_id is None:
+                continue
+            if date_from is not None and m.occurred_on < date_from:
+                continue
+            if date_to is not None and m.occurred_on > date_to:
+                continue
+            if pocket_ids is not None and m.pocket_id not in pocket_ids:
+                continue
+            buckets.setdefault(m.pocket_id, []).append(m)
+        spends = [
+            PocketSpend(pocket_id=pid, spent=sum(m.amount for m in items), count=len(items))
+            for pid, items in buckets.items()
+        ]
+        return sorted(spends, key=lambda s: s.spent, reverse=True)
+
+    async def spend_by_account(
+        self, user_id: UUID, date_from: str, date_to: str
+    ) -> list[AccountSpend]:
+        buckets: dict[str, list[Movement]] = {}
+        for m in self._in_range(user_id, date_from, date_to):
+            if m.type == "expense" and m.source.type == "account":
+                buckets.setdefault(m.source.id, []).append(m)
+        spends = [
+            AccountSpend(account_id=aid, spent=sum(m.amount for m in items), count=len(items))
+            for aid, items in buckets.items()
         ]
         return sorted(spends, key=lambda s: s.spent, reverse=True)
 
@@ -182,6 +223,17 @@ class FakeCategoryLookup:
     async def exists(self, user_id: UUID, category_id: str, flow: str) -> bool:
         pool = self.income if flow == "income" else self.expense
         return category_id in pool
+
+
+class FakePocketLookup:
+    """`{pocket_id: account_id}` for one user's pockets — anything else is unknown, which
+    is also how the real lookup answers for another user's pocket."""
+
+    def __init__(self, pockets: dict[str, str] | None = None) -> None:
+        self.pockets = dict(pockets or {})
+
+    async def account_of(self, user_id: UUID, pocket_id: str) -> str | None:
+        return self.pockets.get(pocket_id)
 
 
 class InMemoryIdempotencyStore:
