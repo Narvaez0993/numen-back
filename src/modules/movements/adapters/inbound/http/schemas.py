@@ -23,6 +23,9 @@ class MovementResponse(BaseModel):
     category_id: str | None
     occurred_on: str
     captured_via: str
+    pocket_id: str | None = None
+    """The pocket of the source account the expense came out of; `null` when it came out
+    of the account's free money."""
     subscription_id: str | None = None
     """Present when a subscription's charge produced it — that is what makes the
     client show the "recurring" badge. Read-only: it is not part of any request."""
@@ -41,6 +44,9 @@ class CreateMovementRequest(BaseModel):
     destination_type: str | None = None
     destination_id: str | None = Field(default=None, max_length=64)
     category_id: str | None = Field(default=None, max_length=64)
+    pocket_id: str | None = Field(default=None, max_length=64)
+    """Optional, and only for an expense from an account: the pocket the money comes out
+    of. It must be a pocket of `source_id`."""
     # Only a length guard here: the domain owns the "is this a real day" rule and
     # answers with a message that says what it expected.
     occurred_on: str = Field(min_length=1, max_length=10)
@@ -58,6 +64,9 @@ class UpdateMovementRequest(BaseModel):
     destination_type: str | None = None
     destination_id: str | None = Field(default=None, min_length=1, max_length=64)
     category_id: str | None = Field(default=None, max_length=64)
+    pocket_id: str | None = Field(default=None, max_length=64)
+    """Set it to move the expense into a pocket of its source account, or send an explicit
+    `null` to take it out of its pocket. Absent keeps the stored value."""
     occurred_on: str | None = Field(default=None, min_length=1, max_length=10)
 
 

@@ -8,6 +8,7 @@ from src.modules.movements.adapters.outbound.persistence.mappers.movement_mapper
     MovementMapper,
 )
 from src.modules.movements.application.ports.movement_repository import (
+    AccountSpend,
     CategorySpend,
     DaySpend,
     DebtTransfer,
@@ -15,6 +16,7 @@ from src.modules.movements.application.ports.movement_repository import (
     MerchantSpend,
     MovementQuery,
     MovementTotals,
+    PocketSpend,
 )
 from src.modules.movements.domain.entities.movement import Movement
 from src.shared.adapters.outbound.persistence.mongo import current_session
@@ -43,6 +45,8 @@ class MongoMovementRepository:
             criteria["type"] = query.type
         if query.category_id is not None:
             criteria["category_id"] = query.category_id
+        if query.pocket_id is not None:
+            criteria["pocket_id"] = query.pocket_id
         if query.source_id is not None:
             # A source matches on either end of a transfer.
             criteria["$or"] = [
@@ -83,6 +87,7 @@ class MongoMovementRepository:
             movement.destination.id if movement.destination is not None else None
         )
         existing.category_id = movement.category_id
+        existing.pocket_id = movement.pocket_id
         existing.occurred_on = movement.occurred_on
         await existing.save(session=session)
 
@@ -150,6 +155,63 @@ class MongoMovementRepository:
                 category_id=row["_id"],
                 spent=int(row["spent"]),
                 count=int(row["count"]),
+            )
+            for row in rows
+        ]
+
+    async def spend_by_pocket(
+        self,
+        user_id: UUID,
+        date_from: str | None,
+        date_to: str | None,
+        pocket_ids: list[str] | None = None,
+    ) -> list[PocketSpend]:
+        match: dict[str, Any] = {
+            "user_id": str(user_id),
+            "type": "expense",
+            # `$type` and not `$ne: null`, so the match is the partial index's own
+            # filter and the planner can use `ix_user_pocket`.
+            "pocket_id": {"$type": "string"},
+        }
+        if pocket_ids is not None:
+            match["pocket_id"] = {"$in": pocket_ids}
+        bounds: dict[str, str] = {}
+        if date_from is not None:
+            bounds["$gte"] = date_from
+        if date_to is not None:
+            bounds["$lte"] = date_to
+        if bounds:
+            match["occurred_on"] = bounds
+
+        pipeline: list[dict[str, Any]] = [
+            {"$match": match},
+            {"$group": {"_id": "$pocket_id", "spent": {"$sum": "$amount"}, "count": {"$sum": 1}}},
+            {"$sort": {"spent": -1}},
+        ]
+        rows = await MovementDocument.aggregate(pipeline).to_list()
+        return [
+            PocketSpend(pocket_id=str(row["_id"]), spent=int(row["spent"]), count=int(row["count"]))
+            for row in rows
+        ]
+
+    async def spend_by_account(
+        self, user_id: UUID, date_from: str, date_to: str
+    ) -> list[AccountSpend]:
+        pipeline: list[dict[str, Any]] = [
+            {
+                "$match": {
+                    **self._range_match(user_id, date_from, date_to),
+                    "type": "expense",
+                    "source_type": "account",
+                }
+            },
+            {"$group": {"_id": "$source_id", "spent": {"$sum": "$amount"}, "count": {"$sum": 1}}},
+            {"$sort": {"spent": -1}},
+        ]
+        rows = await MovementDocument.aggregate(pipeline).to_list()
+        return [
+            AccountSpend(
+                account_id=str(row["_id"]), spent=int(row["spent"]), count=int(row["count"])
             )
             for row in rows
         ]

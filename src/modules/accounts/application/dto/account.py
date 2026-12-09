@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 
+from src.modules.accounts.application.dto.pocket import PocketDTO
 from src.modules.accounts.domain.entities.account import Account
 
 
@@ -28,3 +29,15 @@ class AccountDTO(BaseModel):
             currency=account.currency,
             balance=account.balance,
         )
+
+
+class AccountOverviewDTO(AccountDTO):
+    """An account as the overview shows it: split into pockets plus what is left over.
+
+    Lives apart from `AccountDTO` because create and update answer with the bare account —
+    they have no business running the pocket aggregation. `free` is
+    `balance - Σ (what each pocket still holds)`, derived on every read.
+    """
+
+    pockets: list[PocketDTO]
+    free: int

@@ -5,9 +5,12 @@ from src.modules.accounts.adapters.inbound.http.schemas import (
     AccountsOverviewResponse,
     CreateAccountRequest,
     CreateCreditCardRequest,
+    CreatePocketRequest,
     CreditCardResponse,
+    PocketResponse,
     UpdateAccountRequest,
     UpdateCreditCardRequest,
+    UpdatePocketRequest,
 )
 from src.modules.accounts.application.dto.account_commands import (
     CreateAccountInputDTO,
@@ -22,14 +25,21 @@ from src.modules.accounts.application.dto.credit_card_commands import (
     DeleteCreditCardInputDTO,
     UpdateCreditCardInputDTO,
 )
+from src.modules.accounts.application.dto.pocket_commands import (
+    CreatePocketInputDTO,
+    DeletePocketInputDTO,
+    UpdatePocketInputDTO,
+)
 from src.modules.accounts.application.use_cases.create_account import CreateAccountUseCase
 from src.modules.accounts.application.use_cases.create_credit_card import (
     CreateCreditCardUseCase,
 )
+from src.modules.accounts.application.use_cases.create_pocket import CreatePocketUseCase
 from src.modules.accounts.application.use_cases.delete_account import DeleteAccountUseCase
 from src.modules.accounts.application.use_cases.delete_credit_card import (
     DeleteCreditCardUseCase,
 )
+from src.modules.accounts.application.use_cases.delete_pocket import DeletePocketUseCase
 from src.modules.accounts.application.use_cases.get_accounts_overview import (
     GetAccountsOverviewUseCase,
 )
@@ -37,6 +47,7 @@ from src.modules.accounts.application.use_cases.update_account import UpdateAcco
 from src.modules.accounts.application.use_cases.update_credit_card import (
     UpdateCreditCardUseCase,
 )
+from src.modules.accounts.application.use_cases.update_pocket import UpdatePocketUseCase
 from src.shared.adapters.inbound.http.dependencies import CallerContext, get_caller
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
@@ -65,6 +76,24 @@ def _depends_delete_account_use_case() -> DeleteAccountUseCase:
     from src.core.di.container import get_container
 
     return get_container().delete_account_use_case
+
+
+def _depends_create_pocket_use_case() -> CreatePocketUseCase:
+    from src.core.di.container import get_container
+
+    return get_container().create_pocket_use_case
+
+
+def _depends_update_pocket_use_case() -> UpdatePocketUseCase:
+    from src.core.di.container import get_container
+
+    return get_container().update_pocket_use_case
+
+
+def _depends_delete_pocket_use_case() -> DeletePocketUseCase:
+    from src.core.di.container import get_container
+
+    return get_container().delete_pocket_use_case
 
 
 def _depends_create_card_use_case() -> CreateCreditCardUseCase:
@@ -147,6 +176,53 @@ async def delete_account(
     use_case: DeleteAccountUseCase = Depends(_depends_delete_account_use_case),
 ) -> None:
     await use_case.execute(DeleteAccountInputDTO(user_id=caller.user_id, account_id=account_id))
+
+
+@router.post(
+    "/{account_id}/pockets", status_code=status.HTTP_201_CREATED, response_model=PocketResponse
+)
+async def create_pocket(
+    account_id: str,
+    body: CreatePocketRequest,
+    caller: CallerContext = Depends(get_caller),
+    use_case: CreatePocketUseCase = Depends(_depends_create_pocket_use_case),
+) -> PocketResponse:
+    """Opens a pocket and puts `amount` into it from what the account has free. Nothing
+    moves at the bank; more than is free answers 422 `accounts.pocket_exceeds_free`."""
+    output = await use_case.execute(
+        CreatePocketInputDTO(
+            user_id=caller.user_id, account_id=account_id, name=body.name, amount=body.amount
+        )
+    )
+    return PocketResponse(**output.model_dump())
+
+
+@router.patch("/pockets/{pocket_id}", response_model=PocketResponse)
+async def update_pocket(
+    pocket_id: str,
+    body: UpdatePocketRequest,
+    caller: CallerContext = Depends(get_caller),
+    use_case: UpdatePocketUseCase = Depends(_depends_update_pocket_use_case),
+) -> PocketResponse:
+    """Renames the pocket and/or «pasa plata»: `move > 0` from free into the pocket (422
+    `accounts.pocket_exceeds_free`), `move < 0` back to free (422
+    `accounts.pocket_exceeds_balance`)."""
+    output = await use_case.execute(
+        UpdatePocketInputDTO(
+            user_id=caller.user_id, pocket_id=pocket_id, name=body.name, move=body.move
+        )
+    )
+    return PocketResponse(**output.model_dump())
+
+
+@router.delete("/pockets/{pocket_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_pocket(
+    pocket_id: str,
+    caller: CallerContext = Depends(get_caller),
+    use_case: DeletePocketUseCase = Depends(_depends_delete_pocket_use_case),
+) -> None:
+    """Removes the pocket; what it still held becomes free again."""
+    await use_case.execute(DeletePocketInputDTO(user_id=caller.user_id, pocket_id=pocket_id))
 
 
 @credit_cards_router.post(

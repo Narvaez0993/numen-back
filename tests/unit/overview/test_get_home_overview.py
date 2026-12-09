@@ -417,6 +417,18 @@ async def test_recent_movements_travel_as_references_only() -> None:
 
 
 @pytest.mark.asyncio
+async def test_recent_movements_say_which_pocket_paid() -> None:
+    """Home names the pocket an expense came out of, not just the bank."""
+    summaries = FakeMovementSummaryReader(
+        recent=[recent_movement(id="a", pocket_id="gastos"), recent_movement(id="b")]
+    )
+
+    output = await overview(build(summaries=summaries))
+
+    assert [m.pocket_id for m in output.recent] == ["gastos", None]
+
+
+@pytest.mark.asyncio
 async def test_recent_movements_alone_are_enough_to_leave_the_checklist() -> None:
     """A movement from last month still means the user has registered money."""
     summaries = FakeMovementSummaryReader(recent=[recent_movement()])

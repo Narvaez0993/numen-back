@@ -2,10 +2,12 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from src.modules.movements.application.ports.category_lookup import CategoryLookup
+from src.modules.movements.application.ports.pocket_lookup import PocketLookup
 from src.modules.movements.application.ports.source_ledger import SourceLedger
 from src.modules.movements.domain.entities.movement import MovementType, SourceRef
 from src.modules.movements.domain.errors import (
     MovementCategoryNotFoundError,
+    MovementPocketNotFoundError,
     SourceCurrencyMismatchError,
     SourceNotFoundError,
 )
@@ -21,6 +23,7 @@ class MovementReferences:
 
     source_ledger: SourceLedger
     category_lookup: CategoryLookup
+    pocket_lookup: PocketLookup
 
     async def ensure_source(self, user_id: UUID, currency: str, ref: SourceRef) -> None:
         snapshot = await self.source_ledger.find(user_id, ref)
@@ -45,3 +48,12 @@ class MovementReferences:
         flow = "income" if movement_type == "income" else "expense"
         if not await self.category_lookup.exists(user_id, category_id, flow):
             raise MovementCategoryNotFoundError()
+
+    async def ensure_pocket(self, user_id: UUID, pocket_id: str | None, source: SourceRef) -> None:
+        """The pocket has to be the caller's **and** a slice of the very account the money
+        leaves from: spending from "Gastos del mes" while paying with another account
+        would drain a pocket of money that is sitting somewhere else."""
+        if pocket_id is None:
+            return
+        if await self.pocket_lookup.account_of(user_id, pocket_id) != source.id:
+            raise MovementPocketNotFoundError()

@@ -67,6 +67,7 @@ class MovementsSummaryReader:
                 occurred_on=movement.occurred_on,
                 captured_via=movement.captured_via,
                 subscription_id=movement.subscription_id,
+                pocket_id=movement.pocket_id,
             )
             for movement in output.movements
         ]

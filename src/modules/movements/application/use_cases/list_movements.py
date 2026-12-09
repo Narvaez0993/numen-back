@@ -28,6 +28,7 @@ class ListMovementsUseCase:
             type=None if input_dto.type is None else ensure_type(input_dto.type),
             source_id=input_dto.source_id,
             category_id=input_dto.category_id,
+            pocket_id=input_dto.pocket_id,
             limit=max(1, min(input_dto.limit, MAX_LIMIT)),
         )
         movements = await self.movement_repository.search(query)

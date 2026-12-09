@@ -4,14 +4,17 @@ from pydantic import BaseModel
 
 
 class CreateBudgetInputDTO(BaseModel):
-    """`tier` gates the number of category caps; `today` stamps the month the cap was
-    set in. Neither comes from the request body."""
+    """`tier` gates the number of watched caps; `today` stamps the month the cap was
+    set in. Neither comes from the request body. Only the reference of the cap's own
+    scope is read: `category_id`, `pocket_id` or `account_id`."""
 
     user_id: UUID
     tier: str
     today: str
     scope: str
     category_id: str | None = None
+    pocket_id: str | None = None
+    account_id: str | None = None
     target: int
 
 

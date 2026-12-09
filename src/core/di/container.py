@@ -7,18 +7,29 @@ from src.modules.accounts.adapters.outbound.persistence.repositories.mongo_accou
 from src.modules.accounts.adapters.outbound.persistence.repositories.mongo_credit_card_repository import (  # noqa: E501
     MongoCreditCardRepository,
 )
+from src.modules.accounts.adapters.outbound.persistence.repositories.mongo_pocket_repository import (  # noqa: E501
+    MongoPocketRepository,
+)
+from src.modules.accounts.adapters.outbound.spend.movements_pocket_spend_reader import (
+    MovementsPocketSpendReader,
+)
 from src.modules.accounts.application.ports.account_repository import AccountRepository
 from src.modules.accounts.application.ports.credit_card_repository import (
     CreditCardRepository,
 )
+from src.modules.accounts.application.ports.pocket_repository import PocketRepository
+from src.modules.accounts.application.ports.pocket_spend_reader import PocketSpendReader
+from src.modules.accounts.application.services.account_pockets import AccountPocketsLoader
 from src.modules.accounts.application.use_cases.create_account import CreateAccountUseCase
 from src.modules.accounts.application.use_cases.create_credit_card import (
     CreateCreditCardUseCase,
 )
+from src.modules.accounts.application.use_cases.create_pocket import CreatePocketUseCase
 from src.modules.accounts.application.use_cases.delete_account import DeleteAccountUseCase
 from src.modules.accounts.application.use_cases.delete_credit_card import (
     DeleteCreditCardUseCase,
 )
+from src.modules.accounts.application.use_cases.delete_pocket import DeletePocketUseCase
 from src.modules.accounts.application.use_cases.get_accounts_overview import (
     GetAccountsOverviewUseCase,
 )
@@ -26,6 +37,7 @@ from src.modules.accounts.application.use_cases.update_account import UpdateAcco
 from src.modules.accounts.application.use_cases.update_credit_card import (
     UpdateCreditCardUseCase,
 )
+from src.modules.accounts.application.use_cases.update_pocket import UpdatePocketUseCase
 from src.modules.assistant.adapters.outbound.accounts.accounts_accounts_reader import (
     AccountsAccountsReader,
 )
@@ -200,6 +212,12 @@ from src.modules.auth.application.use_cases.update_preferences import (
     UpdatePreferencesUseCase,
 )
 from src.modules.auth.application.use_cases.verify_email import VerifyEmailUseCase
+from src.modules.budgets.adapters.outbound.catalog.accounts_account_reader import (
+    AccountsAccountReader,
+)
+from src.modules.budgets.adapters.outbound.catalog.accounts_pocket_reader import (
+    AccountsPocketReader,
+)
 from src.modules.budgets.adapters.outbound.catalog.categories_category_reader import (
     CategoriesCategoryReader as BudgetsCategoryReaderAdapter,
 )
@@ -209,10 +227,14 @@ from src.modules.budgets.adapters.outbound.persistence.repositories.mongo_budget
 from src.modules.budgets.adapters.outbound.spend.movements_spend_reader import (
     MovementsSpendReader,
 )
+from src.modules.budgets.application.ports.account_reader import (
+    AccountReader as BudgetAccountReader,
+)
 from src.modules.budgets.application.ports.budget_repository import BudgetRepository
 from src.modules.budgets.application.ports.category_reader import (
     CategoryReader as BudgetCategoryReader,
 )
+from src.modules.budgets.application.ports.pocket_reader import PocketReader as BudgetPocketReader
 from src.modules.budgets.application.ports.spend_reader import SpendReader
 from src.modules.budgets.application.use_cases.create_budget import CreateBudgetUseCase
 from src.modules.budgets.application.use_cases.delete_budget import DeleteBudgetUseCase
@@ -313,15 +335,20 @@ from src.modules.movements.adapters.outbound.persistence.repositories.mongo_idem
 from src.modules.movements.adapters.outbound.persistence.repositories.mongo_movement_repository import (  # noqa: E501
     MongoMovementRepository,
 )
+from src.modules.movements.adapters.outbound.pockets.accounts_pocket_lookup import (
+    AccountsPocketLookup,
+)
 from src.modules.movements.application.ports.category_lookup import CategoryLookup
 from src.modules.movements.application.ports.idempotency_store import IdempotencyStore
 from src.modules.movements.application.ports.movement_repository import MovementRepository
+from src.modules.movements.application.ports.pocket_lookup import PocketLookup
 from src.modules.movements.application.ports.source_ledger import SourceLedger
 from src.modules.movements.application.services.movement_references import (
     MovementReferences,
 )
 from src.modules.movements.application.use_cases.create_movement import CreateMovementUseCase
 from src.modules.movements.application.use_cases.delete_movement import DeleteMovementUseCase
+from src.modules.movements.application.use_cases.get_account_spend import GetAccountSpendUseCase
 from src.modules.movements.application.use_cases.get_daily_spend import (
     GetDailySpendUseCase,
 )
@@ -334,6 +361,7 @@ from src.modules.movements.application.use_cases.get_goal_funds import (
 from src.modules.movements.application.use_cases.get_overall_top_merchants import (
     GetOverallTopMerchantsUseCase,
 )
+from src.modules.movements.application.use_cases.get_pocket_spend import GetPocketSpendUseCase
 from src.modules.movements.application.use_cases.get_top_merchants import (
     GetTopMerchantsUseCase,
 )
@@ -475,6 +503,10 @@ class Container:
 
     # Accounts + credit cards
     account_repository: AccountRepository
+    pocket_repository: PocketRepository
+    create_pocket_use_case: CreatePocketUseCase
+    update_pocket_use_case: UpdatePocketUseCase
+    delete_pocket_use_case: DeletePocketUseCase
     credit_card_repository: CreditCardRepository
     get_accounts_overview_use_case: GetAccountsOverviewUseCase
     create_account_use_case: CreateAccountUseCase
@@ -629,6 +661,7 @@ def build_container(settings: Settings | None = None) -> Container:
     category_repository: CategoryRepository = MongoCategoryRepository()
     account_repository: AccountRepository = MongoAccountRepository()
     credit_card_repository: CreditCardRepository = MongoCreditCardRepository()
+    pocket_repository: PocketRepository = MongoPocketRepository()
     movement_repository: MovementRepository = MongoMovementRepository()
     idempotency_store: IdempotencyStore = MongoIdempotencyStore()
     goal_repository: GoalRepository = MongoGoalRepository()
@@ -647,14 +680,28 @@ def build_container(settings: Settings | None = None) -> Container:
     category_lookup: CategoryLookup = CategoriesCategoryLookup(
         category_repository=category_repository,
     )
+    pocket_lookup: PocketLookup = AccountsPocketLookup(pocket_repository=pocket_repository)
     movement_references = MovementReferences(
         source_ledger=source_ledger,
         category_lookup=category_lookup,
+        pocket_lookup=pocket_lookup,
+    )
+    get_pocket_spend_use_case = GetPocketSpendUseCase(movement_repository=movement_repository)
+    get_account_spend_use_case = GetAccountSpendUseCase(movement_repository=movement_repository)
+    pocket_spend_reader: PocketSpendReader = MovementsPocketSpendReader(
+        get_pocket_spend=get_pocket_spend_use_case,
     )
 
     accounts_overview_use_case = GetAccountsOverviewUseCase(
         account_repository=account_repository,
         credit_card_repository=credit_card_repository,
+        pocket_repository=pocket_repository,
+        pocket_spend_reader=pocket_spend_reader,
+    )
+    account_pockets_loader = AccountPocketsLoader(
+        account_repository=account_repository,
+        pocket_repository=pocket_repository,
+        spend_reader=pocket_spend_reader,
     )
     summarize_movements_use_case = SummarizeMovementsUseCase(
         movement_repository=movement_repository,
@@ -694,6 +741,14 @@ def build_container(settings: Settings | None = None) -> Container:
     budget_spend_reader: SpendReader = MovementsSpendReader(
         summarize_movements=summarize_movements_use_case,
         get_top_merchants=get_top_merchants_use_case,
+        get_pocket_spend=get_pocket_spend_use_case,
+        get_account_spend=get_account_spend_use_case,
+    )
+    budget_pocket_reader: BudgetPocketReader = AccountsPocketReader(
+        pocket_repository=pocket_repository,
+    )
+    budget_account_reader: BudgetAccountReader = AccountsAccountReader(
+        account_repository=account_repository,
     )
     budget_category_reader: BudgetCategoryReader = BudgetsCategoryReaderAdapter(
         category_repository=category_repository,
@@ -810,6 +865,8 @@ def build_container(settings: Settings | None = None) -> Container:
     get_budgets_snapshot_use_case = GetBudgetsSnapshotUseCase(
         budget_repository=budget_repository,
         spend_reader=budget_spend_reader,
+        pocket_reader=budget_pocket_reader,
+        account_reader=budget_account_reader,
     )
     list_subscriptions_use_case = ListSubscriptionsUseCase(
         subscription_repository=subscription_repository,
@@ -902,6 +959,8 @@ def build_container(settings: Settings | None = None) -> Container:
     create_budget_use_case = CreateBudgetUseCase(
         budget_repository=budget_repository,
         category_reader=budget_category_reader,
+        pocket_reader=budget_pocket_reader,
+        account_reader=budget_account_reader,
         category_free_limit=settings.budget_categories_free_limit,
     )
     update_budget_use_case = UpdateBudgetUseCase(budget_repository=budget_repository)
@@ -1032,6 +1091,17 @@ def build_container(settings: Settings | None = None) -> Container:
             category_repository=category_repository,
         ),
         account_repository=account_repository,
+        pocket_repository=pocket_repository,
+        create_pocket_use_case=CreatePocketUseCase(
+            books=account_pockets_loader,
+            pocket_repository=pocket_repository,
+            clock=clock,
+        ),
+        update_pocket_use_case=UpdatePocketUseCase(
+            books=account_pockets_loader,
+            pocket_repository=pocket_repository,
+        ),
+        delete_pocket_use_case=DeletePocketUseCase(pocket_repository=pocket_repository),
         credit_card_repository=credit_card_repository,
         get_accounts_overview_use_case=accounts_overview_use_case,
         create_account_use_case=CreateAccountUseCase(
@@ -1044,6 +1114,7 @@ def build_container(settings: Settings | None = None) -> Container:
         ),
         delete_account_use_case=DeleteAccountUseCase(
             account_repository=account_repository,
+            pocket_repository=pocket_repository,
         ),
         create_credit_card_use_case=CreateCreditCardUseCase(
             credit_card_repository=credit_card_repository,

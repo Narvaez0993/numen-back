@@ -2,7 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from src.modules.accounts.application.dto.account import AccountDTO
+from src.modules.accounts.application.dto.account import AccountOverviewDTO
 from src.modules.accounts.application.dto.credit_card import CreditCardDTO
 
 
@@ -19,7 +19,7 @@ class AccountsOverviewOutputDTO(BaseModel):
     """
 
     currency: str
-    accounts: list[AccountDTO]
+    accounts: list[AccountOverviewDTO]
     credit_cards: list[CreditCardDTO]
     debit_total: int
     cash_total: int

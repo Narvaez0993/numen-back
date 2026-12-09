@@ -74,9 +74,9 @@ async def create_budget(
     caller: CallerContext = Depends(get_caller),
     use_case: CreateBudgetUseCase = Depends(_depends_create_use_case),
 ) -> BudgetResponse:
-    """Sets a cap, standing from this month on. A second global one is a conflict
-    (there is only one month ceiling); the third watched category is where Free
-    stops."""
+    """Sets a cap, standing from this month on. A second cap on the same category,
+    pocket or account is a conflict, and so is a second global one; the cap past
+    `category_free_limit` (all non-global caps together) is where Free stops."""
     output = await use_case.execute(
         CreateBudgetInputDTO(
             user_id=caller.user_id,
@@ -84,6 +84,8 @@ async def create_budget(
             today=resolve_today(today),
             scope=body.scope,
             category_id=body.category_id,
+            pocket_id=body.pocket_id,
+            account_id=body.account_id,
             target=body.target,
         )
     )

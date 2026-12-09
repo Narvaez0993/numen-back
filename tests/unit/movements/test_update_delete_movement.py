@@ -25,6 +25,7 @@ from src.modules.movements.domain.errors import (
 
 from .fakes import (
     FakeCategoryLookup,
+    FakePocketLookup,
     FakeSourceLedger,
     FixedClock,
     ImmediateUnitOfWork,
@@ -41,7 +42,11 @@ def build_creator(
     return CreateMovementUseCase(
         movement_repository=repository,
         source_ledger=ledger,
-        references=MovementReferences(source_ledger=ledger, category_lookup=FakeCategoryLookup()),
+        references=MovementReferences(
+            source_ledger=ledger,
+            category_lookup=FakeCategoryLookup(),
+            pocket_lookup=FakePocketLookup(),
+        ),
         idempotency_store=InMemoryIdempotencyStore(),
         unit_of_work=ImmediateUnitOfWork(),
         clock=FixedClock(),
@@ -54,7 +59,11 @@ def build_updater(
     return UpdateMovementUseCase(
         movement_repository=repository,
         source_ledger=ledger,
-        references=MovementReferences(source_ledger=ledger, category_lookup=FakeCategoryLookup()),
+        references=MovementReferences(
+            source_ledger=ledger,
+            category_lookup=FakeCategoryLookup(),
+            pocket_lookup=FakePocketLookup(),
+        ),
         unit_of_work=ImmediateUnitOfWork(),
         clock=FixedClock(),
     )

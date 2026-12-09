@@ -25,6 +25,12 @@ from src.modules.accounts.adapters.outbound.persistence.documents.account_docume
 from src.modules.accounts.adapters.outbound.persistence.documents.credit_card_document import (
     CreditCardDocument,
 )
+from src.modules.accounts.adapters.outbound.persistence.documents.pocket_document import (
+    PocketDocument,
+)
+from src.modules.budgets.adapters.outbound.persistence.documents.budget_document import (
+    BudgetDocument,
+)
 from src.modules.movements.adapters.outbound.persistence.documents.idempotency_key_document import (
     IdempotencyKeyDocument,
 )
@@ -40,6 +46,8 @@ SKIP_REASON = (
 DOCUMENTS: list[Any] = [
     AccountDocument,
     CreditCardDocument,
+    PocketDocument,
+    BudgetDocument,
     MovementDocument,
     IdempotencyKeyDocument,
 ]
