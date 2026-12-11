@@ -29,6 +29,9 @@ class MovementDocument(Document):
     # The pocket of the source account an expense came out of (see accounts). Absent on
     # every movement that predates pockets, which reads as `None`.
     pocket_id: str | None = None
+    # `YYYY-MM`: the month an income counts in when it is the one after `occurred_on`.
+    # Absent on every older movement (= counts in its own month), so no migration.
+    counts_in: str | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     class Settings:

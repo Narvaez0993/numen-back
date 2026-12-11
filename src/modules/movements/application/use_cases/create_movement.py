@@ -26,6 +26,7 @@ from src.modules.movements.domain.validation import (
     ensure_pocket_shape,
     ensure_shape,
     ensure_type,
+    resolve_counts_in,
 )
 from src.shared.application.ports.clock import Clock
 from src.shared.application.ports.unit_of_work import UnitOfWork
@@ -107,6 +108,7 @@ class CreateMovementUseCase:
             created_at=self.clock.now(),
             subscription_id=input_dto.subscription_id,
             pocket_id=input_dto.pocket_id,
+            counts_in=resolve_counts_in(movement_type, occurred_on, input_dto.counts_in),
         )
 
     @staticmethod

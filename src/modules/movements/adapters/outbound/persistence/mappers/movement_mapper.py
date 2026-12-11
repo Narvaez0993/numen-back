@@ -36,6 +36,7 @@ class MovementMapper:
             created_at=doc.created_at,
             subscription_id=doc.subscription_id,
             pocket_id=doc.pocket_id,
+            counts_in=doc.counts_in,
         )
 
     @staticmethod
@@ -59,4 +60,5 @@ class MovementMapper:
             created_at=movement.created_at,
             subscription_id=movement.subscription_id,
             pocket_id=movement.pocket_id,
+            counts_in=movement.counts_in,
         )

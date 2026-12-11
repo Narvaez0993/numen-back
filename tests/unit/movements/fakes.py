@@ -50,12 +50,16 @@ class InMemoryMovementRepository:
 
     async def search(self, query: MovementQuery) -> list[Movement]:
         found = [m for m in self.movements if m.user_id == query.user_id]
-        if query.date_from is not None:
-            found = [m for m in found if m.occurred_on >= query.date_from]
-        if query.date_to is not None:
-            found = [m for m in found if m.occurred_on <= query.date_to]
-        if query.type is not None:
-            found = [m for m in found if m.type == query.type]
+        if query.counted_in is not None:
+            # Replaces the date bounds, like the Mongo adapter.
+            found = [m for m in found if m.type == "income" and m.counts_in == query.counted_in]
+        else:
+            if query.date_from is not None:
+                found = [m for m in found if m.occurred_on >= query.date_from]
+            if query.date_to is not None:
+                found = [m for m in found if m.occurred_on <= query.date_to]
+            if query.type is not None:
+                found = [m for m in found if m.type == query.type]
         if query.category_id is not None:
             found = [m for m in found if m.category_id == query.category_id]
         if query.pocket_id is not None:
@@ -93,7 +97,17 @@ class InMemoryMovementRepository:
         ]
 
     async def totals(self, user_id: UUID, date_from: str, date_to: str) -> MovementTotals:
-        found = self._in_range(user_id, date_from, date_to)
+        def effective_on(m: Movement) -> str:
+            # An income marked `counts_in` counts on the first day of that month.
+            if m.type == "income" and m.counts_in is not None:
+                return f"{m.counts_in}-01"
+            return m.occurred_on
+
+        found = [
+            m
+            for m in self.movements
+            if m.user_id == user_id and date_from <= effective_on(m) <= date_to
+        ]
         return MovementTotals(
             expense_total=sum(m.amount for m in found if m.type == "expense"),
             income_total=sum(m.amount for m in found if m.type == "income"),

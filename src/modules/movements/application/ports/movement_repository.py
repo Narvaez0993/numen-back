@@ -16,6 +16,10 @@ class MovementQuery:
     source_id: str | None = None
     category_id: str | None = None
     pocket_id: str | None = None
+    counted_in: str | None = None
+    """`YYYY-MM`: only the incomes that **count in** that month while having happened in the
+    one before. It replaces the date bounds — those answer "when did it happen", this one
+    "what arrived early for this month"."""
     limit: int = 100
 
 
@@ -136,7 +140,8 @@ class MovementRepository(Protocol):
 
     async def totals(self, user_id: UUID, date_from: str, date_to: str) -> MovementTotals:
         """Sums the range **in the store**, not in memory: a month with 2.000
-        movements must cost the same as one with 20."""
+        movements must cost the same as one with 20. An income marked `counts_in` counts
+        on the first day of that month instead of its own date (expenses never move)."""
         ...
 
     async def spend_by_category(

@@ -9,7 +9,7 @@ from src.modules.movements.application.ports.movement_repository import (
     MovementQuery,
     MovementRepository,
 )
-from src.modules.movements.domain.validation import ensure_occurred_on, ensure_type
+from src.modules.movements.domain.validation import ensure_month, ensure_occurred_on, ensure_type
 
 MAX_LIMIT = 1000
 
@@ -29,6 +29,9 @@ class ListMovementsUseCase:
             source_id=input_dto.source_id,
             category_id=input_dto.category_id,
             pocket_id=input_dto.pocket_id,
+            counted_in=(
+                None if input_dto.counted_in is None else ensure_month(input_dto.counted_in)
+            ),
             limit=max(1, min(input_dto.limit, MAX_LIMIT)),
         )
         movements = await self.movement_repository.search(query)

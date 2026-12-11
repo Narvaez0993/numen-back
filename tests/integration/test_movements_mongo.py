@@ -25,6 +25,9 @@ from src.modules.accounts.adapters.outbound.persistence.repositories.mongo_pocke
 from src.modules.movements.adapters.outbound.ledger.accounts_source_ledger import (
     AccountsSourceLedger,
 )
+from src.modules.movements.adapters.outbound.persistence.documents.movement_document import (
+    MovementDocument,
+)
 from src.modules.movements.adapters.outbound.persistence.repositories.mongo_idempotency_store import (  # noqa: E501
     MongoIdempotencyStore,
 )
@@ -264,3 +267,51 @@ async def test_hu23_a_month_of_a_thousand_movements_lists_in_under_two_seconds(
     print(f"\nHU-23 listing of 1000 movements: {elapsed * 1000:.0f} ms")
     assert len(output.movements) == 1000
     assert elapsed < 2.0
+
+
+# -- «Cuenta en el mes siguiente» ---------------------------------------------------------
+
+
+def _income(user_id, *, amount: int, occurred_on: str, counts_in: str | None = None) -> Movement:
+    return Movement.create(
+        user_id=user_id,
+        type="income",
+        description="Salario",
+        amount=amount,
+        currency="COP",
+        source=SourceRef(type="account", id="nequi"),
+        destination=None,
+        category_id="salario",
+        occurred_on=occurred_on,
+        captured_via="manual",
+        created_at=FIXED_NOW,
+        counts_in=counts_in,
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_marked_income_counts_in_the_next_month_in_the_store(
+    mongo_client: AsyncMongoClient[Any],
+) -> None:
+    repository = MongoMovementRepository()
+    user_id = uuid4()
+    marked = _income(user_id, amount=3_000_000, occurred_on="2026-07-24", counts_in="2026-08")
+    for movement in (
+        marked,
+        _income(user_id, amount=500_000, occurred_on="2026-07-05"),
+        _income(user_id, amount=70_000, occurred_on="2026-08-02"),
+        _income(uuid4(), amount=9_000_000, occurred_on="2026-07-24", counts_in="2026-08"),
+    ):
+        await repository.save(movement)
+    # A document written before the field existed has no `counts_in` at all.
+    await MovementDocument.get_pymongo_collection().update_many(
+        {"user_id": str(user_id), "amount": {"$ne": 3_000_000}}, {"$unset": {"counts_in": ""}}
+    )
+
+    july = await repository.totals(user_id, "2026-07-01", "2026-07-31")
+    august = await repository.totals(user_id, "2026-08-01", "2026-08-31")
+    early = await repository.search(MovementQuery(user_id=user_id, counted_in="2026-08"))
+
+    assert (july.income_total, july.count) == (500_000, 1)
+    assert (august.income_total, august.count) == (3_070_000, 2)
+    assert [m.id for m in early] == [marked.id]
