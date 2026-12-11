@@ -60,3 +60,54 @@ def round_to_nice_down(amount: int) -> int:
     digits = len(str(amount))
     step: int = 10 ** max(0, digits - 2)
     return (amount // step) * step
+
+
+def shift_month(period: str, months: int) -> str:
+    """`YYYY-MM` moved by `months` (negative goes back): `2026-01`, -1 → `2025-12`."""
+    year, month = int(period[:4]), int(period[5:7])
+    index = year * 12 + (month - 1) + months
+    return f"{index // 12:04d}-{index % 12 + 1:02d}"
+
+
+def days_in_month(period: str) -> int:
+    _, last = month_bounds(period)
+    return date.fromisoformat(last).day
+
+
+def weekday_index(day: str) -> int:
+    """0 = Monday … 6 = Sunday — the order every story's `number[7]` uses."""
+    return date.fromisoformat(day).weekday()
+
+
+def weekday_occurrences(period: str) -> tuple[int, ...]:
+    """How many Mondays, Tuesdays… a month has (4 or 5 each), Monday first."""
+    counts = [0] * 7
+    first, last = month_bounds(period)
+    day = date.fromisoformat(first)
+    end = date.fromisoformat(last)
+    while day <= end:
+        counts[day.weekday()] += 1
+        day += timedelta(days=1)
+    return tuple(counts)
+
+
+def month_slices(date_from: str, date_to: str) -> tuple[tuple[str, str], ...]:
+    """A date range cut at calendar-month boundaries, oldest first — so a reader
+    capped per call (the movements listing stops at 1000) is asked month by month."""
+    start, end = date.fromisoformat(date_from), date.fromisoformat(date_to)
+    slices: list[tuple[str, str]] = []
+    while start <= end:
+        _, month_last = month_bounds(start.isoformat()[:7])
+        stop = min(end, date.fromisoformat(month_last))
+        slices.append((start.isoformat(), stop.isoformat()))
+        start = stop + timedelta(days=1)
+    return tuple(slices)
+
+
+def add_days(day: str, days: int) -> str:
+    return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
+
+
+def days_between(date_from: str, date_to: str) -> int:
+    """Calendar days from one date to the other, both counted (same day → 1)."""
+    return (date.fromisoformat(date_to) - date.fromisoformat(date_from)).days + 1

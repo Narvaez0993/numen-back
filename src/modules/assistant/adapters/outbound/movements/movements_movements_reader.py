@@ -5,6 +5,7 @@ from src.modules.assistant.application.ports.movements_reader import (
     CategorySpendView,
     DaySpendView,
     MerchantView,
+    MovementRowView,
     MovementView,
     PeriodSummaryView,
 )
@@ -16,7 +17,10 @@ from src.modules.movements.application.use_cases.get_daily_spend import GetDaily
 from src.modules.movements.application.use_cases.get_overall_top_merchants import (
     GetOverallTopMerchantsUseCase,
 )
-from src.modules.movements.application.use_cases.list_movements import ListMovementsUseCase
+from src.modules.movements.application.use_cases.list_movements import (
+    MAX_LIMIT,
+    ListMovementsUseCase,
+)
 from src.modules.movements.application.use_cases.summarize_movements import (
     SummarizeMovementsUseCase,
 )
@@ -24,7 +28,7 @@ from src.modules.movements.application.use_cases.summarize_movements import (
 
 @dataclass
 class MovementsMovementsReader:
-    """`MovementsReader` backed by movements — four questions, one source."""
+    """`MovementsReader` backed by movements — five questions, one source."""
 
     summarize_movements: SummarizeMovementsUseCase
     list_movements: ListMovementsUseCase
@@ -85,3 +89,28 @@ class MovementsMovementsReader:
             DailySpendInputDTO(user_id=user_id, date_from=date_from, date_to=date_to)
         )
         return tuple(DaySpendView(day=d.day, spent=d.spent, count=d.count) for d in output.days)
+
+    async def list(
+        self, user_id: UUID, date_from: str, date_to: str, type: str | None = None
+    ) -> tuple[MovementRowView, ...]:
+        output = await self.list_movements.execute(
+            ListMovementsInputDTO(
+                user_id=user_id, date_from=date_from, date_to=date_to, type=type, limit=MAX_LIMIT
+            )
+        )
+        return tuple(
+            MovementRowView(
+                id=m.id,
+                type=m.type,
+                amount=m.amount,
+                description=m.description,
+                category_id=m.category_id,
+                occurred_on=m.occurred_on,
+                subscription_id=m.subscription_id,
+                source_type=m.source_type,
+                source_id=m.source_id,
+                pocket_id=m.pocket_id,
+                counts_in=m.counts_in,
+            )
+            for m in output.movements
+        )

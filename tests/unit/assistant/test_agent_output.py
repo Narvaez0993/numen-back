@@ -1,5 +1,5 @@
-"""The AgentOutput aggregate: play transitions, idempotent add, frozen unions,
-and the period arithmetic every proactive job leans on."""
+"""The AgentOutput aggregate: play transitions, idempotent add, the frozen v2
+payloads, and the period arithmetic every proactive job leans on."""
 
 from datetime import UTC, datetime
 
@@ -15,7 +15,10 @@ from src.modules.assistant.application.dto.plays import (
     params_of,
     play_dto_from_domain,
 )
-from src.modules.assistant.application.dto.slides import SLIDES_ADAPTER
+from src.modules.assistant.application.dto.slides import (
+    MONTHLY_PAYLOAD_ADAPTER,
+    WEEKLY_PAYLOAD_ADAPTER,
+)
 from src.modules.assistant.application.ports.agent_output_repository import (
     AgentOutputAlreadyExistsError,
 )
@@ -147,43 +150,227 @@ def test_treat_is_not_applyable() -> None:
 # --- unions: frozen snapshots, extra=forbid ---
 
 
-def test_slides_union_round_trips() -> None:
-    slides = [
-        {"type": "cover", "id": "cover", "text": "Tu julio en 60 segundos"},
-        {"type": "big_number", "id": "big_number", "amount": 1_250_000, "count": 42, "text": "x"},
-        {
-            "type": "category_bars",
-            "id": "category_bars",
-            "bars": [{"category_id": "comida", "name": "Comida", "amount": 400_000, "pct": 0.32}],
-            "text": "x",
-        },
-        {
-            "type": "fun_fact",
-            "id": "fun_fact",
-            "day": "2026-07-18",
-            "amount": 180_000,
-            "count": 6,
-            "text": "x",
-        },
-        {
-            "type": "pulse",
-            "id": "pulse",
-            "current": 1_250_000,
-            "previous": 1_360_000,
-            "delta_pct": -0.08,
-            "text": "x",
-        },
-        {"type": "play", "id": "play", "play_id": "play-1", "text": "x"},
-    ]
-    parsed = SLIDES_ADAPTER.validate_python(slides)
-    assert [s.type for s in parsed] == [s["id"] for s in slides]
+MONTHLY_SLIDES: list[dict] = [
+    {
+        "type": "month_line",
+        "id": "month_line",
+        "months": [
+            {"period": "2026-06", "total": 1_200_000, "daily": [0] * 30, "avg_per_day": 40_000},
+            {"period": "2026-07", "total": 1_310_000, "daily": [0] * 31, "avg_per_day": 42_258},
+        ],
+        "deltas": [{"period": "2026-06", "pct": 0.0917}],
+        "text": "x",
+    },
+    {
+        "type": "income_vs_spend",
+        "id": "income_vs_spend",
+        "income": 2_000_000,
+        "expense": 1_310_000,
+        "left": 690_000,
+        "left_pct": 0.345,
+        "previous_left_pct": None,
+        "text": "x",
+    },
+    {
+        "type": "categories",
+        "id": "categories",
+        "items": [
+            {
+                "category_id": "mercado",
+                "name": "Mercado",
+                "icon": "shopping-cart",
+                "amount": 500_000,
+                "avg_3m": 600_000,
+                "delta_pct": -0.1667,
+            }
+        ],
+        "text": "x",
+    },
+    {
+        "type": "small_purchases",
+        "id": "small_purchases",
+        "threshold": 10_000,
+        "count": 12,
+        "total": 72_000,
+        "days_equiv": 2,
+        "groups": [{"name": "Café", "count": 12, "total": 72_000}],
+        "top_repeated": {"label": "Tinto", "count": 12, "total": 72_000},
+        "text": "x",
+    },
+    {
+        "type": "weekdays",
+        "id": "weekdays",
+        "avg": [1, 2, 3, 4, 5, 6, 7],
+        "top_day": 6,
+        "low_day": 0,
+        "ratio": 7.0,
+        "text": "x",
+    },
+    {
+        "type": "caps",
+        "id": "caps",
+        "items": [
+            {
+                "name": "Salidas",
+                "scope": "pocket",
+                "target": 250_000,
+                "spent": 208_000,
+                "held": True,
+                "over_by": 0,
+            }
+        ],
+        "text": "x",
+    },
+    {
+        "type": "fixed_charges",
+        "id": "fixed_charges",
+        "monthly_total": 44_900,
+        "yearly_total": 538_800,
+        "pct_of_spend": 0.0343,
+        "items": [{"name": "Netflix", "amount": 44_900, "is_new": False}],
+        "text": "x",
+    },
+    {
+        "type": "mode",
+        "id": "mode",
+        "key": "hormiga",
+        "traits": [
+            {"key": "small_count", "value": 47, "text": "47 compras pequeñas"},
+            {"key": "saved_pct", "value": 0.19, "text": "Guardaste el 19 %"},
+            {"key": "top_day", "value": 5, "text": "Sábados intensos"},
+        ],
+        "text": "x",
+    },
+    {
+        "type": "next_month",
+        "id": "next_month",
+        "committed_total": 44_900,
+        "items": [{"name": "Netflix", "amount": 44_900, "due_on": "2026-08-08"}],
+        "play_id": "play-1",
+        "text": "x",
+    },
+    {
+        "type": "share",
+        "id": "share",
+        "mode_key": "hormiga",
+        "headline_pct": -0.12,
+        "top3": [{"name": "Mercado", "pct": 0.38}],
+        "small_count": 12,
+        "top_day": 5,
+        "text": "x",
+    },
+]
+
+WEEKLY_SLIDES: list[dict] = [
+    {
+        "type": "week_cover",
+        "id": "week_cover",
+        "total": 700_000,
+        "normal": None,
+        "delta_pct": None,
+        "text": "x",
+    },
+    {
+        "type": "week_days",
+        "id": "week_days",
+        "by_day": [52_000, 41_000, 298_000, 36_000, 74_000, 151_000, 48_000],
+        "top_day": 2,
+        "top_pct": 0.43,
+        "top_movement": {"label": "Éxito", "amount": 268_000, "more": 2},
+        "without_top": 432_000,
+        "text": "x",
+    },
+    {
+        "type": "week_categories",
+        "id": "week_categories",
+        "items": [
+            {
+                "category_id": None,
+                "name": "Sin categoría",
+                "icon": None,
+                "amount": 1,
+                "count": 1,
+                "pct": 1.0,
+            }
+        ],
+        "small_count": 0,
+        "small_total": 0,
+        "text": "x",
+    },
+    {
+        "type": "week_caps",
+        "id": "week_caps",
+        "items": [
+            {
+                "name": "Mercado",
+                "scope": "category",
+                "target": 900_000,
+                "spent": 298_000,
+                "runs_out_on": None,
+                "per_day": None,
+                "one_off": True,
+            }
+        ],
+        "text": "x",
+    },
+    {
+        "type": "upcoming",
+        "id": "upcoming",
+        "items": [],
+        "free_balance": 1_186_000,
+        "per_day": 47_400,
+        "until": "2026-12-31",
+        "text": "x",
+    },
+    {
+        "type": "week_play",
+        "id": "week_play",
+        "previous": {"text": "x", "status": "applied"},
+        "play_id": None,
+        "text": "x",
+    },
+]
 
 
-def test_slides_union_rejects_unknown_fields() -> None:
+def test_the_monthly_payload_round_trips_all_ten_stories() -> None:
+    payload = {"version": 2, "slides": MONTHLY_SLIDES}
+    parsed = MONTHLY_PAYLOAD_ADAPTER.validate_python(payload)
+    assert [s.type for s in parsed.slides] == [s["type"] for s in MONTHLY_SLIDES]
+    assert parsed.model_dump() == payload
+
+
+def test_the_weekly_payload_round_trips_all_six_stories() -> None:
+    payload = {"version": 2, "slides": WEEKLY_SLIDES}
+    parsed = WEEKLY_PAYLOAD_ADAPTER.validate_python(payload)
+    assert [s.type for s in parsed.slides] == [s["type"] for s in WEEKLY_SLIDES]
+    assert parsed.model_dump() == payload
+
+
+def test_payloads_reject_unknown_fields_and_the_wrong_kind() -> None:
     with pytest.raises(ValidationError):
-        SLIDES_ADAPTER.validate_python(
-            [{"type": "cover", "id": "cover", "text": "x", "surprise": True}]
+        MONTHLY_PAYLOAD_ADAPTER.validate_python(
+            {"version": 2, "slides": [{**MONTHLY_SLIDES[-1], "surprise": True}]}
         )
+    with pytest.raises(ValidationError):  # a weekly story never lands in a Corte
+        MONTHLY_PAYLOAD_ADAPTER.validate_python({"version": 2, "slides": WEEKLY_SLIDES[:1]})
+    with pytest.raises(ValidationError):
+        WEEKLY_PAYLOAD_ADAPTER.validate_python({"version": 2, "slides": MONTHLY_SLIDES[:1]})
+    with pytest.raises(ValidationError):  # the v1 shape is gone
+        MONTHLY_PAYLOAD_ADAPTER.validate_python(
+            {"slides": [{"type": "cover", "id": "cover", "text": "x"}]}
+        )
+
+
+def test_payloads_enforce_the_contracts_shapes() -> None:
+    bad_weekday = {**MONTHLY_SLIDES[4], "top_day": 7}
+    two_traits = {**MONTHLY_SLIDES[7], "traits": MONTHLY_SLIDES[7]["traits"][:2]}
+    unknown_mode = {**MONTHLY_SLIDES[7], "key": "derroche"}
+    six_days = {**WEEKLY_SLIDES[1], "by_day": [0] * 6}
+    for slide in (bad_weekday, two_traits, unknown_mode):
+        with pytest.raises(ValidationError):
+            MONTHLY_PAYLOAD_ADAPTER.validate_python({"version": 2, "slides": [slide]})
+    with pytest.raises(ValidationError):
+        WEEKLY_PAYLOAD_ADAPTER.validate_python({"version": 2, "slides": [six_days]})
 
 
 def test_play_dto_round_trips_params() -> None:
