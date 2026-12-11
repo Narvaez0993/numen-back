@@ -93,6 +93,28 @@ async def test_dismissed_leaves_the_feed_but_never_the_shelf() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_dismissed_corte_stays_unseen_until_it_is_opened() -> None:
+    # The close button on Home's notice hides the notice for good, but the ring keeps saying
+    # there is something new: only opening the story turns it grey.
+    outputs = FakeAgentOutputRepository()
+    corte = agent_output()
+    await outputs.add(corte)
+    await DismissOutputUseCase(outputs=outputs, clock=FixedClock()).execute(
+        DismissOutputInputDTO(user_id=USER_ID, output_id=corte.id)
+    )
+    case, _ = use_case(outputs=outputs)
+
+    dismissed = await case.execute(feed_input())
+    await MarkOutputReadUseCase(outputs=outputs, clock=FixedClock()).execute(
+        MarkOutputReadInputDTO(user_id=USER_ID, output_id=corte.id)
+    )
+    opened = await case.execute(feed_input())
+
+    assert (dismissed.outputs, dismissed.unseen_count) == ([], 1)
+    assert (opened.outputs, opened.unseen_count) == ([], 0)
+
+
+@pytest.mark.asyncio
 async def test_read_is_written_once_and_missing_ids_404() -> None:
     outputs = FakeAgentOutputRepository()
     corte = agent_output()

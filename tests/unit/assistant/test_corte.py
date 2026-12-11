@@ -734,7 +734,8 @@ async def test_english_users_get_english_stories() -> None:
 
     assert output_id is not None
     cover = outputs.outputs[output_id].payload["slides"][0]
-    assert "July" in cover["text"]
+    # The cover title already names the month; the sentence names one of the two, in English.
+    assert "June" in cover["text"] or "July" in cover["text"]
 
 
 # --- the sweep ---

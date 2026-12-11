@@ -89,49 +89,49 @@ TEMPLATES: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
     # --- El Corte -------------------------------------------------------------------
     "month_line.first": {
         ES: (
-            "{Month}, contado. Es tu primer mes: gastaste {total}.",
-            "Tu primer mes, contado: {total} en {month}.",
+            "Es tu primer mes: gastaste {total}.",
+            "Tu primer mes: {total} en {month}.",
             "{Month} es tu primer mes aquí. Salieron {total}.",
         ),
         EN: (
-            "{Month}, told. It's your first month: you spent {total}.",
-            "Your first month, told: {total} in {Month}.",
+            "It's your first month: you spent {total}.",
+            "Your first month: {total} in {Month}.",
             "{Month} is your first month here. {total} went out.",
         ),
     },
     "month_line.plain": {
         ES: (
-            "{Month}, contado: salieron {total}.",
+            "En {month} salieron {total}.",
             "Tu {month} en una línea: {total}.",
-            "{Month}, contado. Gastaste {total}.",
+            "Gastaste {total} en {month}.",
         ),
         EN: (
-            "{Month}, told: {total} went out.",
+            "{total} went out in {Month}.",
             "Your {Month} in one line: {total}.",
-            "{Month}, told. You spent {total}.",
+            "You spent {total} in {Month}.",
         ),
     },
     "month_line.second_more": {
         ES: (
             "Tu segundo mes: gastaste {pct} más que en {prev}.",
-            "{Month}, contado. Dos meses y ya hay con qué comparar: {pct} más que {prev}.",
+            "Dos meses y ya hay con qué comparar: {pct} más que {prev}.",
             "Con dos meses ya se ve la línea: {month} va {pct} por encima de {prev}.",
         ),
         EN: (
             "Your second month: you spent {pct} more than in {Prev}.",
-            "{Month}, told. Two months in, there's a comparison: {pct} above {Prev}.",
+            "Two months in, there's a comparison: {pct} above {Prev}.",
             "Two months and the line shows: {Month} ran {pct} above {Prev}.",
         ),
     },
     "month_line.second_less": {
         ES: (
             "Tu segundo mes: gastaste {pct} menos que en {prev}.",
-            "{Month}, contado. Dos meses y ya hay con qué comparar: {pct} menos que {prev}.",
+            "Dos meses y ya hay con qué comparar: {pct} menos que {prev}.",
             "Con dos meses ya se ve la línea: {month} va {pct} por debajo de {prev}.",
         ),
         EN: (
             "Your second month: you spent {pct} less than in {Prev}.",
-            "{Month}, told. Two months in, there's a comparison: {pct} below {Prev}.",
+            "Two months in, there's a comparison: {pct} below {Prev}.",
             "Two months and the line shows: {Month} ran {pct} below {Prev}.",
         ),
     },
@@ -139,23 +139,23 @@ TEMPLATES: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
         ES: (
             "Tu segundo mes: gastaste casi lo mismo que en {prev}.",
             "Dos meses y la línea casi no se mueve: {month} quedó como {prev}.",
-            "{Month}, contado. Segundo mes, mismo ritmo que {prev}.",
+            "Segundo mes, mismo ritmo que {prev}.",
         ),
         EN: (
             "Your second month: you spent about the same as in {Prev}.",
             "Two months and the line barely moves: {Month} matched {Prev}.",
-            "{Month}, told. Second month, same pace as {Prev}.",
+            "Second month, same pace as {Prev}.",
         ),
     },
     "month_line.more": {
         ES: (
-            "{Month}, contado. Gastaste {pct} más que en {prev}.",
+            "Gastaste {pct} más que en {prev}.",
             "En {month} salió {pct} más que en {prev}.",
             "{Month} pesó más: {pct} por encima de {prev}.",
             "Tu {month} subió {pct} frente a {prev}.",
         ),
         EN: (
-            "{Month}, told. You spent {pct} more than in {Prev}.",
+            "You spent {pct} more than in {Prev}.",
             "{pct} more went out in {Month} than in {Prev}.",
             "{Month} weighed more: {pct} above {Prev}.",
             "Your {Month} rose {pct} against {Prev}.",
@@ -163,13 +163,13 @@ TEMPLATES: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
     },
     "month_line.less": {
         ES: (
-            "{Month}, contado. Gastaste {pct} menos que en {prev}.",
+            "Gastaste {pct} menos que en {prev}.",
             "En {month} salió {pct} menos que en {prev}.",
             "{Month} fue más liviano: {pct} por debajo de {prev}.",
             "Tu {month} bajó {pct} frente a {prev}.",
         ),
         EN: (
-            "{Month}, told. You spent {pct} less than in {Prev}.",
+            "You spent {pct} less than in {Prev}.",
             "{pct} less went out in {Month} than in {Prev}.",
             "{Month} was lighter: {pct} below {Prev}.",
             "Your {Month} dropped {pct} against {Prev}.",
@@ -177,12 +177,12 @@ TEMPLATES: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
     },
     "month_line.equal": {
         ES: (
-            "{Month}, contado. Gastaste casi lo mismo que en {prev}.",
+            "Gastaste casi lo mismo que en {prev}.",
             "{Month} y {prev} quedaron casi iguales.",
             "Mismo ritmo que {prev}: {month} casi no se movió.",
         ),
         EN: (
-            "{Month}, told. You spent about the same as in {Prev}.",
+            "You spent about the same as in {Prev}.",
             "{Month} and {Prev} came out almost even.",
             "Same pace as {Prev}: {Month} barely moved.",
         ),
@@ -550,48 +550,48 @@ TEMPLATES: Final[Mapping[str, Mapping[str, tuple[str, ...]]]] = {
     # --- Tu semana ------------------------------------------------------------------
     "week_cover.first": {
         ES: (
-            "Tu semana, contada: {total}.",
+            "Salieron {total} en siete días.",
             "Esta semana salieron {total}.",
             "Tu semana en una cifra: {total}.",
         ),
         EN: (
-            "Your week, told: {total}.",
+            "{total} went out in seven days.",
             "{total} went out this week.",
             "Your week in one number: {total}.",
         ),
     },
     "week_cover.more": {
         ES: (
-            "Tu semana, contada: {total}, un {pct} más que tu semana normal.",
+            "Salieron {total}, un {pct} más que tu semana normal.",
             "{total} esta semana: {pct} por encima de lo normal.",
             "Semana más pesada: {total}, {pct} más que de costumbre.",
         ),
         EN: (
-            "Your week, told: {total}, {pct} more than a normal week.",
+            "You spent {total}, {pct} more than a normal week.",
             "{total} this week: {pct} above normal.",
             "A heavier week: {total}, {pct} more than usual.",
         ),
     },
     "week_cover.less": {
         ES: (
-            "Tu semana, contada: {total}, un {pct} menos que tu semana normal.",
+            "Salieron {total}, un {pct} menos que tu semana normal.",
             "{total} esta semana: {pct} por debajo de lo normal.",
             "Semana más liviana: {total}, {pct} menos que de costumbre.",
         ),
         EN: (
-            "Your week, told: {total}, {pct} less than a normal week.",
+            "You spent {total}, {pct} less than a normal week.",
             "{total} this week: {pct} below normal.",
             "A lighter week: {total}, {pct} less than usual.",
         ),
     },
     "week_cover.equal": {
         ES: (
-            "Tu semana, contada: {total}, como una semana normal.",
+            "Salieron {total}, como una semana normal.",
             "{total} esta semana: justo lo de costumbre.",
             "Semana de siempre: {total}.",
         ),
         EN: (
-            "Your week, told: {total}, just like a normal week.",
+            "You spent {total}, just like a normal week.",
             "{total} this week: right on your usual.",
             "A typical week: {total}.",
         ),
