@@ -28,6 +28,16 @@ from src.modules.accounts.adapters.outbound.persistence.documents.credit_card_do
 from src.modules.accounts.adapters.outbound.persistence.documents.pocket_document import (
     PocketDocument,
 )
+from src.modules.auth.adapters.outbound.persistence.documents.email_verification_code_document import (  # noqa: E501
+    EmailVerificationCodeDocument,
+)
+from src.modules.auth.adapters.outbound.persistence.documents.password_reset_code_document import (
+    PasswordResetCodeDocument,
+)
+from src.modules.auth.adapters.outbound.persistence.documents.refresh_token_document import (
+    RefreshTokenDocument,
+)
+from src.modules.auth.adapters.outbound.persistence.documents.user_document import UserDocument
 from src.modules.budgets.adapters.outbound.persistence.documents.budget_document import (
     BudgetDocument,
 )
@@ -44,6 +54,10 @@ SKIP_REASON = (
     "(e.g. mongodb://localhost:27017/?replicaSet=rs0&directConnection=true)"
 )
 DOCUMENTS: list[Any] = [
+    UserDocument,
+    EmailVerificationCodeDocument,
+    PasswordResetCodeDocument,
+    RefreshTokenDocument,
     AccountDocument,
     CreditCardDocument,
     PocketDocument,

@@ -5,30 +5,36 @@ from fastapi import APIRouter, Depends, status
 from src.modules.auth.adapters.inbound.http.schemas import (
     AuthResponse,
     CurrentUserResponse,
+    ForgotPasswordRequest,
     LoginRequest,
     LogoutRequest,
     PendingVerificationResponse,
     RefreshRequest,
     RegisterRequest,
     ResendCodeRequest,
+    ResetPasswordRequest,
     UpdateMeRequest,
     UpdatePreferencesRequest,
     VerifyEmailRequest,
 )
+from src.modules.auth.application.dto.forgot_password import ForgotPasswordInputDTO
 from src.modules.auth.application.dto.login import LoginInputDTO
 from src.modules.auth.application.dto.register import RegisterInputDTO
 from src.modules.auth.application.dto.resend_code import ResendCodeInputDTO
+from src.modules.auth.application.dto.reset_password import ResetPasswordInputDTO
 from src.modules.auth.application.dto.token import LogoutInputDTO, RefreshInputDTO
 from src.modules.auth.application.dto.update_display_name import UpdateDisplayNameInputDTO
 from src.modules.auth.application.dto.update_preferences import UpdatePreferencesInputDTO
 from src.modules.auth.application.dto.user_profile import UserProfileDTO
 from src.modules.auth.application.dto.verify_email import VerifyEmailInputDTO
 from src.modules.auth.application.ports.auth_repository import AuthRepository
+from src.modules.auth.application.use_cases.forgot_password import ForgotPasswordUseCase
 from src.modules.auth.application.use_cases.login import LoginUseCase
 from src.modules.auth.application.use_cases.logout import LogoutUseCase
 from src.modules.auth.application.use_cases.refresh import RefreshUseCase
 from src.modules.auth.application.use_cases.register import RegisterUseCase
 from src.modules.auth.application.use_cases.resend_code import ResendCodeUseCase
+from src.modules.auth.application.use_cases.reset_password import ResetPasswordUseCase
 from src.modules.auth.application.use_cases.update_display_name import (
     UpdateDisplayNameUseCase,
 )
@@ -64,6 +70,18 @@ def _depends_resend_code_use_case() -> ResendCodeUseCase:
     from src.core.di.container import get_container
 
     return get_container().resend_code_use_case
+
+
+def _depends_forgot_password_use_case() -> ForgotPasswordUseCase:
+    from src.core.di.container import get_container
+
+    return get_container().forgot_password_use_case
+
+
+def _depends_reset_password_use_case() -> ResetPasswordUseCase:
+    from src.core.di.container import get_container
+
+    return get_container().reset_password_use_case
 
 
 def _depends_refresh_use_case() -> RefreshUseCase:
@@ -133,6 +151,26 @@ async def resend_code(
 ) -> dict[str, str]:
     await use_case.execute(ResendCodeInputDTO(email=body.email))
     return {"status": "sent"}
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    body: ForgotPasswordRequest,
+    use_case: ForgotPasswordUseCase = Depends(_depends_forgot_password_use_case),
+) -> dict[str, str]:
+    await use_case.execute(ForgotPasswordInputDTO(email=body.email))
+    return {"status": "sent"}
+
+
+@router.post("/reset-password", response_model=AuthResponse)
+async def reset_password(
+    body: ResetPasswordRequest,
+    use_case: ResetPasswordUseCase = Depends(_depends_reset_password_use_case),
+) -> AuthResponse:
+    output = await use_case.execute(
+        ResetPasswordInputDTO(email=body.email, code=body.code, new_password=body.new_password)
+    )
+    return AuthResponse(**output.model_dump())
 
 
 @router.post("/login", response_model=AuthResponse)

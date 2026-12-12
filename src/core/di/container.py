@@ -183,6 +183,9 @@ from src.modules.auth.adapters.outbound.email.resend_email_sender import ResendE
 from src.modules.auth.adapters.outbound.persistence.repositories.mongo_auth_repository import (
     MongoAuthRepository,
 )
+from src.modules.auth.adapters.outbound.persistence.repositories.mongo_password_reset_code_repository import (  # noqa: E501
+    MongoPasswordResetCodeRepository,
+)
 from src.modules.auth.adapters.outbound.persistence.repositories.mongo_refresh_token_repository import (  # noqa: E501
     MongoRefreshTokenRepository,
 )
@@ -201,11 +204,13 @@ from src.modules.auth.application.ports.verification_code_repository import (
     VerificationCodeRepository,
 )
 from src.modules.auth.application.services.session_issuer import SessionIssuer
+from src.modules.auth.application.use_cases.forgot_password import ForgotPasswordUseCase
 from src.modules.auth.application.use_cases.login import LoginUseCase
 from src.modules.auth.application.use_cases.logout import LogoutUseCase
 from src.modules.auth.application.use_cases.refresh import RefreshUseCase
 from src.modules.auth.application.use_cases.register import RegisterUseCase
 from src.modules.auth.application.use_cases.resend_code import ResendCodeUseCase
+from src.modules.auth.application.use_cases.reset_password import ResetPasswordUseCase
 from src.modules.auth.application.use_cases.update_display_name import (
     UpdateDisplayNameUseCase,
 )
@@ -479,6 +484,7 @@ class Container:
     clock: Clock
     unit_of_work: UnitOfWork
     verification_code_repository: VerificationCodeRepository
+    password_reset_code_repository: VerificationCodeRepository
     refresh_token_repository: RefreshTokenRepository
     code_generator: CodeGenerator
     refresh_token_issuer: RefreshTokenIssuer
@@ -490,6 +496,8 @@ class Container:
     register_use_case: RegisterUseCase
     verify_email_use_case: VerifyEmailUseCase
     resend_code_use_case: ResendCodeUseCase
+    forgot_password_use_case: ForgotPasswordUseCase
+    reset_password_use_case: ResetPasswordUseCase
     refresh_use_case: RefreshUseCase
     logout_use_case: LogoutUseCase
     update_display_name_use_case: UpdateDisplayNameUseCase
@@ -654,6 +662,7 @@ def build_container(settings: Settings | None = None) -> Container:
     clock: Clock = SystemClock()
     unit_of_work: UnitOfWork = MongoUnitOfWork(get_mongo_client(settings))
     verification_code_repository: VerificationCodeRepository = MongoVerificationCodeRepository()
+    password_reset_code_repository: VerificationCodeRepository = MongoPasswordResetCodeRepository()
     refresh_token_repository: RefreshTokenRepository = MongoRefreshTokenRepository()
     code_generator: CodeGenerator = SecretsCodeGenerator(length=settings.verification_code_length)
     refresh_token_issuer: RefreshTokenIssuer = SecretsRefreshTokenIssuer()
@@ -1028,6 +1037,7 @@ def build_container(settings: Settings | None = None) -> Container:
         clock=clock,
         unit_of_work=unit_of_work,
         verification_code_repository=verification_code_repository,
+        password_reset_code_repository=password_reset_code_repository,
         refresh_token_repository=refresh_token_repository,
         code_generator=code_generator,
         refresh_token_issuer=refresh_token_issuer,
@@ -1063,6 +1073,25 @@ def build_container(settings: Settings | None = None) -> Container:
             clock=clock,
             code_ttl_minutes=settings.verification_code_ttl_minutes,
             resend_cooldown_seconds=settings.verification_resend_cooldown_seconds,
+        ),
+        forgot_password_use_case=ForgotPasswordUseCase(
+            auth_repository=auth_repository,
+            password_reset_code_repository=password_reset_code_repository,
+            code_generator=code_generator,
+            email_sender=email_sender,
+            clock=clock,
+            code_ttl_minutes=settings.verification_code_ttl_minutes,
+            resend_cooldown_seconds=settings.verification_resend_cooldown_seconds,
+        ),
+        reset_password_use_case=ResetPasswordUseCase(
+            auth_repository=auth_repository,
+            password_reset_code_repository=password_reset_code_repository,
+            verification_code_repository=verification_code_repository,
+            refresh_token_repository=refresh_token_repository,
+            password_hasher=password_hasher,
+            session_issuer=session_issuer,
+            clock=clock,
+            max_attempts=settings.verification_max_attempts,
         ),
         refresh_use_case=RefreshUseCase(
             auth_repository=auth_repository,

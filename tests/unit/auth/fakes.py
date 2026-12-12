@@ -71,6 +71,12 @@ class InMemoryRefreshTokenRepository:
             for t in self.tokens
         ]
 
+    async def revoke_all_for_user(self, user_id: UUID, revoked_at: datetime) -> None:
+        self.tokens = [
+            t.revoke(revoked_at) if t.user_id == user_id and t.revoked_at is None else t
+            for t in self.tokens
+        ]
+
 
 class FakePasswordHasher:
     def hash(self, plain_password: str) -> HashedPassword:

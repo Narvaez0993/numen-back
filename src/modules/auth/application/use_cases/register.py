@@ -14,12 +14,10 @@ from src.modules.auth.domain.entities.user import User
 from src.modules.auth.domain.errors import (
     EmailDeliveryError,
     UserAlreadyExistsError,
-    WeakPasswordError,
 )
 from src.modules.auth.domain.value_objects.email import Email
+from src.modules.auth.domain.value_objects.password_rules import ensure_strong_password
 from src.shared.application.ports.clock import Clock
-
-_MIN_PASSWORD_LENGTH = 8
 
 
 @dataclass
@@ -34,8 +32,7 @@ class RegisterUseCase:
     resend_cooldown_seconds: int
 
     async def execute(self, input_dto: RegisterInputDTO) -> RegisterOutputDTO:
-        if len(input_dto.password) < _MIN_PASSWORD_LENGTH:
-            raise WeakPasswordError()
+        ensure_strong_password(input_dto.password)
 
         email = Email.create(input_dto.email)
         existing = await self.auth_repository.find_by_email(email)

@@ -41,6 +41,9 @@ from src.modules.assistant.adapters.outbound.persistence.documents.usage_counter
 from src.modules.auth.adapters.outbound.persistence.documents.email_verification_code_document import (  # noqa: E501
     EmailVerificationCodeDocument,
 )
+from src.modules.auth.adapters.outbound.persistence.documents.password_reset_code_document import (
+    PasswordResetCodeDocument,
+)
 from src.modules.auth.adapters.outbound.persistence.documents.refresh_token_document import (
     RefreshTokenDocument,
 )
@@ -79,6 +82,7 @@ from src.modules.subscriptions.adapters.outbound.persistence.documents.subscript
 ALL_DOCUMENTS: list[type[Document]] = [
     UserDocument,
     EmailVerificationCodeDocument,
+    PasswordResetCodeDocument,
     RefreshTokenDocument,
     CategoryDocument,
     AccountDocument,
