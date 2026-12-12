@@ -2,8 +2,13 @@ import pytest
 
 from src.modules.auth.application.dto.register import RegisterInputDTO
 from src.modules.auth.application.use_cases.register import RegisterUseCase
-from src.modules.auth.domain.errors import UserAlreadyExistsError, WeakPasswordError
+from src.modules.auth.domain.errors import (
+    EmailDeliveryError,
+    UserAlreadyExistsError,
+    WeakPasswordError,
+)
 from tests.unit.auth.fakes import (
+    FIXED_NOW,
     FakeCodeGenerator,
     FakeEmailSender,
     FakePasswordHasher,
@@ -78,3 +83,29 @@ async def test_register_rejects_existing_email() -> None:
         await use_case.execute(
             RegisterInputDTO(email="demo@numen.app", password="strong-enough", display_name="Dup")
         )
+
+
+@pytest.mark.asyncio
+async def test_register_sends_code_in_the_users_language() -> None:
+    email_sender = FakeEmailSender()
+
+    await _use_case(
+        InMemoryAuthRepository(), InMemoryVerificationCodeRepository(), email_sender
+    ).execute(RegisterInputDTO(email="new@numen.app", password="strong-enough", language="en"))
+
+    assert email_sender.languages == ["en"]
+
+
+@pytest.mark.asyncio
+async def test_register_frees_the_cooldown_when_delivery_fails() -> None:
+    codes = InMemoryVerificationCodeRepository()
+    repo = InMemoryAuthRepository()
+
+    with pytest.raises(EmailDeliveryError):
+        await _use_case(repo, codes, FakeEmailSender(fail_with=EmailDeliveryError())).execute(
+            RegisterInputDTO(email="new@numen.app", password="strong-enough")
+        )
+
+    stored = await codes.find_active_by_user(repo.users[0].id)
+    assert stored is not None
+    assert stored.can_resend(FIXED_NOW)

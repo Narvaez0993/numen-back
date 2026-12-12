@@ -2,6 +2,7 @@ from typing import ClassVar
 
 from src.shared.domain.errors import (
     ConflictError,
+    DomainError,
     ForbiddenError,
     QuotaExceededError,
     UnauthorizedError,
@@ -92,3 +93,17 @@ class CurrencyChangeBlockedError(ConflictError):
             f"Your data is registered in {current}. "
             "Changing the home currency would re-label amounts you already saved."
         )
+
+
+class EmailDeliveryError(DomainError):
+    """The email provider did not accept the message.
+
+    Surfaced as 503 so the app can say "try again" instead of leaving the user
+    waiting for a code that was never sent.
+    """
+
+    code: ClassVar[str] = "auth.email_delivery_failed"
+    http_status: ClassVar[int] = 503
+
+    def __init__(self) -> None:
+        super().__init__("The email could not be sent; try again in a moment")

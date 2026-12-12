@@ -179,6 +179,7 @@ from src.modules.auth.adapters.outbound.currency.sources_currency_scope import (
     SourcesCurrencyScope,
 )
 from src.modules.auth.adapters.outbound.email.logging_email_sender import LoggingEmailSender
+from src.modules.auth.adapters.outbound.email.resend_email_sender import ResendEmailSender
 from src.modules.auth.adapters.outbound.persistence.repositories.mongo_auth_repository import (
     MongoAuthRepository,
 )
@@ -656,7 +657,15 @@ def build_container(settings: Settings | None = None) -> Container:
     refresh_token_repository: RefreshTokenRepository = MongoRefreshTokenRepository()
     code_generator: CodeGenerator = SecretsCodeGenerator(length=settings.verification_code_length)
     refresh_token_issuer: RefreshTokenIssuer = SecretsRefreshTokenIssuer()
-    email_sender: EmailSender = LoggingEmailSender()
+    email_sender: EmailSender = (
+        ResendEmailSender(
+            api_key=settings.resend_api_key,
+            email_from=settings.email_from,
+            code_ttl_minutes=settings.verification_code_ttl_minutes,
+        )
+        if settings.resend_api_key
+        else LoggingEmailSender()
+    )
     currency_scope: CurrencyScope = SourcesCurrencyScope()
     category_repository: CategoryRepository = MongoCategoryRepository()
     account_repository: AccountRepository = MongoAccountRepository()

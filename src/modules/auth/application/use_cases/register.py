@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 
 from src.modules.auth.application.dto.register import RegisterInputDTO, RegisterOutputDTO
@@ -11,7 +11,11 @@ from src.modules.auth.application.ports.verification_code_repository import (
 )
 from src.modules.auth.domain.entities.email_verification_code import EmailVerificationCode
 from src.modules.auth.domain.entities.user import User
-from src.modules.auth.domain.errors import UserAlreadyExistsError, WeakPasswordError
+from src.modules.auth.domain.errors import (
+    EmailDeliveryError,
+    UserAlreadyExistsError,
+    WeakPasswordError,
+)
 from src.modules.auth.domain.value_objects.email import Email
 from src.shared.application.ports.clock import Clock
 
@@ -59,7 +63,14 @@ class RegisterUseCase:
             created_at=now,
         )
         await self.verification_code_repository.save(code)
-        await self.email_sender.send_verification_code(user.email.value, code.code)
+        try:
+            await self.email_sender.send_verification_code(
+                user.email.value, code.code, language=user.preferences.language
+            )
+        except EmailDeliveryError:
+            # The code never reached the inbox: let "resend" work right away.
+            await self.verification_code_repository.save(replace(code, resend_available_at=now))
+            raise
 
         return RegisterOutputDTO(
             user_id=str(user.id),

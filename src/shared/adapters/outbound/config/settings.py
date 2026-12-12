@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     verification_max_attempts: int = 5
     verification_resend_cooldown_seconds: int = 60
 
+    # Email delivery (Resend). Without a key, codes are only logged.
+    resend_api_key: str = ""
+    email_from: str = "Deshka <onboarding@resend.dev>"
+
     # Free-plan capacity
     categories_free_limit: int = 2
     accounts_free_limit: int = 2
