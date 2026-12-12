@@ -120,6 +120,54 @@ def ensure_pocket_shape(
         raise InvalidMovementError("Only an expense from an account can use a pocket")
 
 
+def next_month(occurred_on: str) -> str:
+    """The `YYYY-MM` right after the month of `occurred_on` (`2026-12-28` -> `2027-01`)."""
+    parsed = date.fromisoformat(occurred_on)
+    year, month = (parsed.year + 1, 1) if parsed.month == 12 else (parsed.year, parsed.month + 1)
+    return f"{year:04d}-{month:02d}"
+
+
+def ensure_month(raw: str) -> str:
+    """A real calendar month in `YYYY-MM`."""
+    try:
+        parsed = date.fromisoformat(f"{raw}-01") if len(raw) == 7 else None
+    except ValueError:
+        parsed = None
+    if parsed is None:
+        raise InvalidMovementError(f"Invalid month: {raw} (expected YYYY-MM)")
+    return f"{parsed.year:04d}-{parsed.month:02d}"
+
+
+def resolve_counts_in(
+    movement_type: MovementType, occurred_on: str, counts_in: str | None
+) -> str | None:
+    """Validates the month an income asks to count in, or normalizes it away.
+
+    Only an **income** can count in another month, and only in the one right after its
+    date: a salary paid on the 24th that is really next month's money. Naming the month it
+    already happened in is the same as naming nothing, so it normalizes to `None`."""
+    if counts_in is None:
+        return None
+    if movement_type != "income":
+        raise InvalidMovementError("Only an income can count in another month")
+    month = ensure_month(counts_in)
+    if month == occurred_on[:7]:
+        return None
+    if month != next_month(occurred_on):
+        raise InvalidMovementError(
+            f"An income can only count in the month after its date ({next_month(occurred_on)})"
+        )
+    return month
+
+
+def keep_counts_in(movement_type: MovementType, occurred_on: str, stored: str | None) -> str | None:
+    """What an edit that did not mention `counts_in` leaves of the stored one: it stays
+    only while it is still the month after the (possibly new) date of an income."""
+    if movement_type == "income" and stored is not None and stored == next_month(occurred_on):
+        return stored
+    return None
+
+
 def build_source_ref(source_type: str, source_id: str) -> SourceRef:
     if source_type not in ALLOWED_SOURCE_TYPES:
         raise InvalidMovementError(f"Invalid source type: {source_type}")

@@ -74,23 +74,26 @@ class GetAssistantFeedUseCase:
                 input_dto.user_id, [insight.key for insight in insights]
             )
             insights = [i for i in insights if i.key not in dismissed]
-        outputs = await self._current_outputs(input_dto)
+        current = await self._current_outputs(input_dto)
         return FeedDTO(
             insights=insights,
-            outputs=[AgentOutputDTO.from_domain(o) for o in outputs],
-            unseen_count=sum(1 for o in outputs if o.read_at is None),
+            # A dismissed output leaves the feed (its Home notice is gone for good)...
+            outputs=[AgentOutputDTO.from_domain(o) for o in current if o.dismissed_at is None],
+            # ...but it still counts as unseen until it is opened: the ring on Home
+            # stays lit after the notice's close button, and only reading the story turns it grey.
+            unseen_count=sum(1 for o in current if o.read_at is None),
         )
 
     async def _current_outputs(self, input_dto: FeedInputDTO) -> list[AgentOutput]:
-        """The vigentes: the latest Corte (it reigns until the next one lands)
-        and a weekly review while it is still this-week news. Dismissed ones
-        leave the feed but never the shelf."""
+        """The vigentes, dismissed or not: the latest Corte (it reigns until the next
+        one lands) and a weekly review while it is still this-week news. The caller
+        decides what a dismissal hides; the shelf keeps everything."""
         current: list[AgentOutput] = []
         monthly = await self.outputs.latest(input_dto.user_id, MONTHLY_SUMMARY, 1)
-        if monthly and monthly[0].dismissed_at is None:
+        if monthly:
             current.append(monthly[0])
         weekly = await self.outputs.latest(input_dto.user_id, WEEKLY_REVIEW, 1)
-        if weekly and weekly[0].dismissed_at is None:
+        if weekly:
             today = date.fromisoformat(input_dto.today)
             age = (today - weekly[0].created_at.date()).days
             if age <= WEEKLY_FEED_DAYS:

@@ -1,8 +1,7 @@
 """The monthly sweep: every user gets last month's Corte, one at a time.
 
-Users arrive ordered by language (the reader's contract), so the narrator's
-static system prompt stays a cache hit across the whole sweep instead of
-re-writing per user. One user failing never stops the rest.
+The Corte is composed from templates (zero AI), so the sweep costs reads, not
+tokens. One user failing never stops the rest.
 """
 
 import logging

@@ -20,6 +20,8 @@ from src.modules.movements.domain.validation import (
     ensure_occurred_on,
     ensure_pocket_shape,
     ensure_shape,
+    keep_counts_in,
+    resolve_counts_in,
 )
 from src.shared.application.ports.clock import Clock
 from src.shared.application.ports.unit_of_work import UnitOfWork
@@ -82,6 +84,17 @@ class UpdateMovementUseCase:
                 ensure_occurred_on(input_dto.occurred_on), self.clock.now().date()
             )
 
+        # `type` cannot change, so only the date can strand a stored mark: an explicit
+        # value is validated against the resulting date, silence keeps it only while it
+        # is still the month after, and an explicit `null` clears it.
+        final_date = current.occurred_on if occurred_on is None else occurred_on
+        if input_dto.clear_counts_in:
+            counts_in = None
+        elif input_dto.counts_in is not None:
+            counts_in = resolve_counts_in(current.type, final_date, input_dto.counts_in)
+        else:
+            counts_in = keep_counts_in(current.type, final_date, current.counts_in)
+
         return current.with_updates(
             description=(
                 None if input_dto.description is None else clean_description(input_dto.description)
@@ -95,6 +108,8 @@ class UpdateMovementUseCase:
             occurred_on=occurred_on,
             pocket_id=input_dto.pocket_id,
             clear_pocket=input_dto.clear_pocket,
+            counts_in=counts_in,
+            clear_counts_in=counts_in is None,
         )
 
     @staticmethod

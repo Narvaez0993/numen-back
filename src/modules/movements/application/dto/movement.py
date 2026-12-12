@@ -20,6 +20,7 @@ class MovementDTO(BaseModel):
     captured_via: str
     subscription_id: str | None = None
     pocket_id: str | None = None
+    counts_in: str | None = None
 
     @classmethod
     def from_domain(cls, movement: Movement) -> "MovementDTO":
@@ -40,4 +41,5 @@ class MovementDTO(BaseModel):
             captured_via=movement.captured_via,
             subscription_id=movement.subscription_id,
             pocket_id=movement.pocket_id,
+            counts_in=movement.counts_in,
         )

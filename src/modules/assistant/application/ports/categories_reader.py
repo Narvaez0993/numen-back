@@ -9,6 +9,9 @@ class CategoryView:
     name: str
     flow: str
     """`expense` | `income` — a draft's category must match its type."""
+    icon: str = ""
+    """The catalog's icon key, denormalized into the stories so a frozen Corte keeps
+    drawing the category it named."""
 
 
 class CategoriesReader(Protocol):

@@ -17,6 +17,7 @@ class CreateMovementInputDTO(BaseModel):
     destination_id: str | None = None
     category_id: str | None = None
     pocket_id: str | None = None
+    counts_in: str | None = None
     occurred_on: str
     captured_via: str = "manual"
     idempotency_key: str | None = None
@@ -45,6 +46,9 @@ class UpdateMovementInputDTO(BaseModel):
     clear_pocket: bool = False
     """`None` already means "leave it", so taking the pocket off an expense is its own
     flag — set from an explicit `null` in the request body."""
+    counts_in: str | None = None
+    clear_counts_in: bool = False
+    """Same convention as `clear_pocket`: set from an explicit `null` in the request body."""
     occurred_on: str | None = None
 
 

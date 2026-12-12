@@ -977,17 +977,16 @@ def build_container(settings: Settings | None = None) -> Container:
         contribute_use_case=contribute_use_case,
     )
 
+    # The stories are zero AI: no model, no pricing, no action log — templates only.
     compose_monthly_summary_use_case = ComposeMonthlySummaryUseCase(
         outputs=assistant_agent_outputs,
         movements_reader=assistant_movements_reader,
         budgets_reader=assistant_budgets_reader,
         goals_reader=assistant_goals_reader,
         categories_reader=assistant_categories_reader,
-        agent_model=assistant_agent_model,
-        action_log=assistant_action_log,
+        subscriptions_reader=assistant_subscriptions_reader,
+        accounts_reader=assistant_accounts_reader,
         clock=clock,
-        pricing=assistant_pricing,
-        model_name=settings.anthropic_model,
         category_caps_free_limit=settings.budget_categories_free_limit,
     )
 
@@ -998,12 +997,10 @@ def build_container(settings: Settings | None = None) -> Container:
         goals_reader=assistant_goals_reader,
         categories_reader=assistant_categories_reader,
         subscriptions_reader=assistant_subscriptions_reader,
-        agent_model=assistant_agent_model,
-        action_log=assistant_action_log,
+        accounts_reader=assistant_accounts_reader,
         clock=clock,
-        pricing=assistant_pricing,
-        model_name=settings.anthropic_model,
         treat_slack_fraction=settings.assistant_treat_slack_fraction,
+        category_caps_free_limit=settings.budget_categories_free_limit,
     )
 
     session_issuer = SessionIssuer(

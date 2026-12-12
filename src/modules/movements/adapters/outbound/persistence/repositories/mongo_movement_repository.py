@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -22,6 +23,13 @@ from src.modules.movements.domain.entities.movement import Movement
 from src.shared.adapters.outbound.persistence.mongo import current_session
 
 
+def _month_before_start(day: str) -> str:
+    """First day of the month before `day`'s (`2026-03-15` -> `2026-02-01`)."""
+    parsed = date.fromisoformat(day)
+    year, month = (parsed.year - 1, 12) if parsed.month == 1 else (parsed.year, parsed.month - 1)
+    return date(year, month, 1).isoformat()
+
+
 class MongoMovementRepository:
     """Beanie/Mongo implementation of `MovementRepository`.
 
@@ -33,16 +41,22 @@ class MongoMovementRepository:
     async def search(self, query: MovementQuery) -> list[Movement]:
         criteria: dict[str, Any] = {"user_id": str(query.user_id)}
 
-        date_bounds: dict[str, str] = {}
-        if query.date_from is not None:
-            date_bounds["$gte"] = query.date_from
-        if query.date_to is not None:
-            date_bounds["$lte"] = query.date_to
-        if date_bounds:
-            criteria["occurred_on"] = date_bounds
+        if query.counted_in is not None:
+            # "Llegó antes": the incomes of the month before that count in this one. The
+            # date bounds are ignored — the mark itself says which month it is about.
+            criteria["type"] = "income"
+            criteria["counts_in"] = query.counted_in
+        else:
+            date_bounds: dict[str, str] = {}
+            if query.date_from is not None:
+                date_bounds["$gte"] = query.date_from
+            if query.date_to is not None:
+                date_bounds["$lte"] = query.date_to
+            if date_bounds:
+                criteria["occurred_on"] = date_bounds
 
-        if query.type is not None:
-            criteria["type"] = query.type
+            if query.type is not None:
+                criteria["type"] = query.type
         if query.category_id is not None:
             criteria["category_id"] = query.category_id
         if query.pocket_id is not None:
@@ -88,6 +102,7 @@ class MongoMovementRepository:
         )
         existing.category_id = movement.category_id
         existing.pocket_id = movement.pocket_id
+        existing.counts_in = movement.counts_in
         existing.occurred_on = movement.occurred_on
         await existing.save(session=session)
 
@@ -108,9 +123,40 @@ class MongoMovementRepository:
             "occurred_on": {"$gte": date_from, "$lte": date_to},
         }
 
-    async def totals(self, user_id: UUID, date_from: str, date_to: str) -> MovementTotals:
-        pipeline: list[dict[str, Any]] = [
-            {"$match": self._range_match(user_id, date_from, date_to)},
+    @staticmethod
+    def _totals_pipeline(user_id: UUID, date_from: str, date_to: str) -> list[dict[str, Any]]:
+        """Totals by type where an income marked `counts_in` counts on the **first day** of
+        that month and everything else on `occurred_on`.
+
+        Two matches on purpose. The first stays on `occurred_on` so `ix_user_date` still
+        narrows the scan: a marked income always happened in the month *before* the month it
+        counts in, so widening the lower bound back to the first day of the month before
+        `date_from` (and keeping `date_to`, since the mark only moves an income later) is a
+        safe superset. The second keeps exactly what the effective date puts in the range.
+        Missing `counts_in` (every older document) falls through to `occurred_on` with no
+        migration."""
+        widened_from = _month_before_start(date_from)
+        effective_on = {
+            "$cond": [
+                {
+                    "$and": [
+                        {"$eq": ["$type", "income"]},
+                        {"$eq": [{"$type": "$counts_in"}, "string"]},
+                    ]
+                },
+                {"$concat": ["$counts_in", "-01"]},
+                "$occurred_on",
+            ]
+        }
+        return [
+            {
+                "$match": {
+                    "user_id": str(user_id),
+                    "occurred_on": {"$gte": widened_from, "$lte": date_to},
+                }
+            },
+            {"$addFields": {"_effective_on": effective_on}},
+            {"$match": {"_effective_on": {"$gte": date_from, "$lte": date_to}}},
             {
                 "$group": {
                     "_id": "$type",
@@ -119,6 +165,9 @@ class MongoMovementRepository:
                 }
             },
         ]
+
+    async def totals(self, user_id: UUID, date_from: str, date_to: str) -> MovementTotals:
+        pipeline = self._totals_pipeline(user_id, date_from, date_to)
         rows = await MovementDocument.aggregate(pipeline).to_list()
         by_type = {row["_id"]: row for row in rows}
         expense = by_type.get("expense", {})
