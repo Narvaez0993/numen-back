@@ -14,4 +14,6 @@ class CategoriesCategoriesReader:
 
     async def all(self, user_id: UUID) -> tuple[CategoryView, ...]:
         output = await self.list_categories.execute(ListCategoriesInputDTO(user_id=user_id))
-        return tuple(CategoryView(id=c.id, name=c.name, flow=c.flow) for c in output.categories)
+        return tuple(
+            CategoryView(id=c.id, name=c.name, flow=c.flow, icon=c.icon) for c in output.categories
+        )

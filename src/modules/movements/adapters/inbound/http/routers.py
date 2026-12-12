@@ -66,6 +66,7 @@ async def list_movements(
     source_id: str | None = Query(default=None, alias="source"),
     category_id: str | None = Query(default=None, alias="category"),
     pocket_id: str | None = Query(default=None, alias="pocket"),
+    counted_in: str | None = Query(default=None, min_length=7, max_length=7),
     limit: int = Query(default=100, ge=1, le=1000),
     caller: CallerContext = Depends(get_caller),
     use_case: ListMovementsUseCase = Depends(_depends_list_use_case),
@@ -79,6 +80,7 @@ async def list_movements(
             source_id=source_id,
             category_id=category_id,
             pocket_id=pocket_id,
+            counted_in=counted_in,
             limit=limit,
         )
     )
@@ -124,6 +126,7 @@ async def create_movement(
             destination_id=body.destination_id,
             category_id=body.category_id,
             pocket_id=body.pocket_id,
+            counts_in=body.counts_in,
             occurred_on=body.occurred_on,
             captured_via=body.captured_via,
             idempotency_key=idempotency_key,
@@ -153,6 +156,8 @@ async def update_movement(
             category_id=body.category_id,
             pocket_id=body.pocket_id,
             clear_pocket="pocket_id" in body.model_fields_set and body.pocket_id is None,
+            counts_in=body.counts_in,
+            clear_counts_in="counts_in" in body.model_fields_set and body.counts_in is None,
             occurred_on=body.occurred_on,
         )
     )

@@ -40,6 +40,7 @@ class SubscriptionsSubscriptionsReader:
                     amount=s.amount,
                     frequency=s.frequency,
                     next_charge_on=s.next_charge_on,
+                    first_charge_on=s.first_charge_on,
                 )
                 for s in output.subscriptions
             ),

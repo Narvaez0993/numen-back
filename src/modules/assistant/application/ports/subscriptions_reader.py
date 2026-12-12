@@ -11,6 +11,9 @@ class SubscriptionView:
     frequency: str
     next_charge_on: str | None
     """`None` means paused."""
+    first_charge_on: str
+    """The schedule's anchor — the day of the very first charge. A subscription whose
+    anchor falls in a month is NEW in that month."""
 
 
 @dataclass(frozen=True)

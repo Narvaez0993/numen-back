@@ -9,6 +9,7 @@ from src.modules.assistant.application.ports.accounts_reader import (
     AccountsView,
     AccountView,
     CreditCardView,
+    PocketView,
 )
 
 
@@ -30,7 +31,16 @@ class AccountsAccountsReader:
             cash_total=output.cash_total,
             card_debt_total=output.tc_debt,
             accounts=tuple(
-                AccountView(id=a.id, name=a.name, kind=a.kind, balance=a.balance)
+                AccountView(
+                    id=a.id,
+                    name=a.name,
+                    kind=a.kind,
+                    balance=a.balance,
+                    free=a.free,
+                    pockets=tuple(
+                        PocketView(id=p.id, name=p.name, balance=p.balance) for p in a.pockets
+                    ),
+                )
                 for a in output.accounts
             ),
             credit_cards=tuple(

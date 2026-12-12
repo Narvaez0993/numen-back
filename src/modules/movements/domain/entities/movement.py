@@ -80,6 +80,14 @@ class Movement:
     it — which is why it is a plain id on the movement and not a second ledger. Deleting
     or editing the expense therefore fixes the pocket for free.
     """
+    counts_in: str | None = None
+    """`YYYY-MM`, only on an **income**: the month it counts in when that is the month
+    **after** `occurred_on` (a salary paid on the 24th that is really next month's money).
+
+    `occurred_on` never moves — the money is in the account from the real day, so balances
+    ignore this. Only the income totals read it: the income counts as if it had arrived on
+    the first day of that month. Absent on every older movement, which reads as `None`.
+    """
 
     @classmethod
     def create(
@@ -98,6 +106,7 @@ class Movement:
         created_at: datetime,
         subscription_id: str | None = None,
         pocket_id: str | None = None,
+        counts_in: str | None = None,
     ) -> "Movement":
         return cls(
             id=str(uuid4()),
@@ -114,6 +123,7 @@ class Movement:
             created_at=created_at,
             subscription_id=subscription_id,
             pocket_id=pocket_id,
+            counts_in=counts_in,
         )
 
     def deltas(self) -> tuple[tuple[SourceRef, int], ...]:
@@ -157,13 +167,16 @@ class Movement:
         occurred_on: str | None = None,
         pocket_id: str | None = None,
         clear_pocket: bool = False,
+        counts_in: str | None = None,
+        clear_counts_in: bool = False,
     ) -> "Movement":
         """A new version of this movement. `type` never changes: switching an
         expense into a transfer is a different movement, not an edit.
 
         `None` means "leave it" everywhere, so taking a pocket **off** needs its own flag
         (`clear_pocket`): the same convention the other modules use to clear a nullable
-        field (`clear_due_on`, `clear_target_date`)."""
+        field (`clear_due_on`, `clear_target_date`); `counts_in` follows the same rule
+        (`clear_counts_in`)."""
         kept_pocket = self.pocket_id if pocket_id is None else pocket_id
         return replace(
             self,
@@ -174,4 +187,7 @@ class Movement:
             category_id=self.category_id if category_id is None else category_id,
             occurred_on=self.occurred_on if occurred_on is None else occurred_on,
             pocket_id=None if clear_pocket else kept_pocket,
+            counts_in=(
+                None if clear_counts_in else (self.counts_in if counts_in is None else counts_in)
+            ),
         )

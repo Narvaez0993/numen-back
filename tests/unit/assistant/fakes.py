@@ -44,6 +44,7 @@ from src.modules.assistant.application.ports.movement_recorder import RecordedMo
 from src.modules.assistant.application.ports.movements_reader import (
     DaySpendView,
     MerchantView,
+    MovementRowView,
     MovementView,
     PeriodSummaryView,
 )
@@ -294,7 +295,9 @@ ACCOUNTS_VIEW = AccountsView(
     debit_total=7_500_000,
     cash_total=500_000,
     card_debt_total=1_200_000,
-    accounts=(AccountView(id=ACCOUNT_ID, name="Nequi", kind="bank", balance=7_500_000),),
+    accounts=(
+        AccountView(id=ACCOUNT_ID, name="Nequi", kind="debit", balance=7_500_000, free=7_500_000),
+    ),
     credit_cards=(CreditCardView(id=CARD_ID, name="Visa", debt=1_200_000, limit=5_000_000),),
 )
 
@@ -310,7 +313,9 @@ SOLE_SOURCE_VIEW = AccountsView(
     debit_total=7_500_000,
     cash_total=0,
     card_debt_total=0,
-    accounts=(AccountView(id=ACCOUNT_ID, name="Nequi", kind="bank", balance=7_500_000),),
+    accounts=(
+        AccountView(id=ACCOUNT_ID, name="Nequi", kind="debit", balance=7_500_000, free=7_500_000),
+    ),
     credit_cards=(),
 )
 
@@ -358,6 +363,11 @@ class FakeMovementsReader:
     async def spend_by_day(
         self, user_id: UUID, date_from: str, date_to: str
     ) -> tuple[DaySpendView, ...]:
+        return ()
+
+    async def list(
+        self, user_id: UUID, date_from: str, date_to: str, type: str | None = None
+    ) -> tuple[MovementRowView, ...]:
         return ()
 
 
@@ -550,7 +560,7 @@ def agent_output(**overrides: Any) -> AgentOutput:
         "user_id": USER_ID,
         "kind": MONTHLY_SUMMARY,
         "period": "2026-07",
-        "payload": {"slides": []},
+        "payload": {"version": 2, "slides": []},
         "plays": (play(),),
         "created_at": datetime(2026, 8, 1, 6, 0, 0, tzinfo=UTC),
         "read_at": None,
