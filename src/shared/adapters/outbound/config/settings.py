@@ -49,7 +49,7 @@ class Settings(BaseSettings):
 
     # Email delivery (Resend). Without a key, codes are only logged.
     resend_api_key: str = ""
-    email_from: str = "Deshka <onboarding@resend.dev>"
+    email_from: str = "Deshka <no-reply@deshka.app>"
 
     # Free-plan capacity
     categories_free_limit: int = 2
