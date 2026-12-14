@@ -34,3 +34,8 @@ class MongoRefreshTokenRepository:
             if doc.revoked_at is None:
                 doc.revoked_at = revoked_at
                 await doc.save()
+
+    async def revoke_all_for_user(self, user_id: UUID, revoked_at: datetime) -> None:
+        await RefreshTokenDocument.find({"user_id": str(user_id), "revoked_at": None}).update_many(
+            {"$set": {"revoked_at": revoked_at}}
+        )

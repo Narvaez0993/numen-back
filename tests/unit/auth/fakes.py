@@ -71,6 +71,12 @@ class InMemoryRefreshTokenRepository:
             for t in self.tokens
         ]
 
+    async def revoke_all_for_user(self, user_id: UUID, revoked_at: datetime) -> None:
+        self.tokens = [
+            t.revoke(revoked_at) if t.user_id == user_id and t.revoked_at is None else t
+            for t in self.tokens
+        ]
+
 
 class FakePasswordHasher:
     def hash(self, plain_password: str) -> HashedPassword:
@@ -107,11 +113,25 @@ class FakeRefreshTokenIssuer:
 
 
 class FakeEmailSender:
-    def __init__(self) -> None:
-        self.sent: list[tuple[str, str]] = []
+    """Records what would be sent; `fail_with` makes every send raise instead."""
 
-    async def send_verification_code(self, email: str, code: str) -> None:
+    def __init__(self, fail_with: Exception | None = None) -> None:
+        self.sent: list[tuple[str, str]] = []
+        self.reset_sent: list[tuple[str, str]] = []
+        self.languages: list[str] = []
+        self._fail_with = fail_with
+
+    async def send_verification_code(self, email: str, code: str, language: str = "es") -> None:
+        if self._fail_with is not None:
+            raise self._fail_with
         self.sent.append((email, code))
+        self.languages.append(language)
+
+    async def send_password_reset_code(self, email: str, code: str, language: str = "es") -> None:
+        if self._fail_with is not None:
+            raise self._fail_with
+        self.reset_sent.append((email, code))
+        self.languages.append(language)
 
 
 def make_user(*, verified: bool = False, password: str = "demo1234") -> User:
@@ -163,3 +183,11 @@ class ImmediateUnitOfWork:
 
     async def atomic(self, operation: Callable[[], Awaitable[T]]) -> T:
         return await operation()
+
+
+class FakeUserDataEraser:
+    def __init__(self) -> None:
+        self.erased: list[UUID] = []
+
+    async def erase(self, user_id: UUID) -> None:
+        self.erased.append(user_id)

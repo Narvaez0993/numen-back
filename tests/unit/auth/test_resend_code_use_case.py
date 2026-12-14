@@ -5,7 +5,11 @@ import pytest
 from src.modules.auth.application.dto.resend_code import ResendCodeInputDTO
 from src.modules.auth.application.use_cases.resend_code import ResendCodeUseCase
 from src.modules.auth.domain.entities.email_verification_code import EmailVerificationCode
-from src.modules.auth.domain.errors import ResendCooldownError, VerificationCodeInvalidError
+from src.modules.auth.domain.errors import (
+    EmailDeliveryError,
+    ResendCooldownError,
+    VerificationCodeInvalidError,
+)
 from tests.unit.auth.fakes import (
     FakeCodeGenerator,
     FakeEmailSender,
@@ -97,3 +101,22 @@ async def test_resend_for_verified_user_is_rejected() -> None:
             FakeEmailSender(),
             FixedClock(),
         ).execute(ResendCodeInputDTO(email="demo@numen.app"))
+
+
+@pytest.mark.asyncio
+async def test_resend_frees_the_cooldown_when_delivery_fails() -> None:
+    user = make_user(verified=False)
+    codes = InMemoryVerificationCodeRepository()
+    clock = FixedClock()
+
+    with pytest.raises(EmailDeliveryError):
+        await _use_case(
+            InMemoryAuthRepository(user),
+            codes,
+            FakeEmailSender(fail_with=EmailDeliveryError()),
+            clock,
+        ).execute(ResendCodeInputDTO(email="demo@numen.app"))
+
+    stored = await codes.find_active_by_user(user.id)
+    assert stored is not None
+    assert stored.can_resend(clock.now())

@@ -19,38 +19,14 @@ import pytest_asyncio
 from beanie import init_beanie
 from pymongo import AsyncMongoClient, MongoClient
 
-from src.modules.accounts.adapters.outbound.persistence.documents.account_document import (
-    AccountDocument,
-)
-from src.modules.accounts.adapters.outbound.persistence.documents.credit_card_document import (
-    CreditCardDocument,
-)
-from src.modules.accounts.adapters.outbound.persistence.documents.pocket_document import (
-    PocketDocument,
-)
-from src.modules.budgets.adapters.outbound.persistence.documents.budget_document import (
-    BudgetDocument,
-)
-from src.modules.movements.adapters.outbound.persistence.documents.idempotency_key_document import (
-    IdempotencyKeyDocument,
-)
-from src.modules.movements.adapters.outbound.persistence.documents.movement_document import (
-    MovementDocument,
-)
+from src.core.documents import ALL_DOCUMENTS
 
 MONGO_TEST_URI = os.environ.get("MONGO_TEST_URI")
 SKIP_REASON = (
     "MONGO_TEST_URI is not set: integration tests need a MongoDB replica set "
     "(e.g. mongodb://localhost:27017/?replicaSet=rs0&directConnection=true)"
 )
-DOCUMENTS: list[Any] = [
-    AccountDocument,
-    CreditCardDocument,
-    PocketDocument,
-    BudgetDocument,
-    MovementDocument,
-    IdempotencyKeyDocument,
-]
+DOCUMENTS: list[Any] = ALL_DOCUMENTS
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
