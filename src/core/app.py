@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.core.di.container import get_container
 from src.core.documents import ALL_DOCUMENTS
+from src.core.error_reporting import init_error_reporting
 from src.modules.accounts.adapters.inbound.http.routers import (
     credit_cards_router,
 )
@@ -50,6 +51,7 @@ from src.shared.adapters.outbound.persistence.mongo import close_mongo_client, i
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     configure_logging(settings.log_level)
+    init_error_reporting(settings)
     await init_persistence(settings, ALL_DOCUMENTS)
     # Warm the container cache so DI is ready
     get_container()
