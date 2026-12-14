@@ -677,6 +677,7 @@ def build_container(settings: Settings | None = None) -> Container:
             api_key=settings.resend_api_key,
             email_from=settings.email_from,
             code_ttl_minutes=settings.verification_code_ttl_minutes,
+            assets_url=settings.email_assets_base_url,
         )
         if settings.resend_api_key
         else LoggingEmailSender()

@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from src.core.di.container import get_container
 from src.core.documents import ALL_DOCUMENTS
@@ -17,6 +18,10 @@ from src.modules.assistant.adapters.inbound.http.routers import (
     router as assistant_router,
 )
 from src.modules.auth.adapters.inbound.http.routers import router as auth_router
+from src.modules.auth.adapters.outbound.email.email_content import (
+    ASSETS_DIR,
+    EMAIL_ASSETS_ROUTE,
+)
 from src.modules.budgets.adapters.inbound.http.routers import (
     router as budgets_router,
 )
@@ -89,6 +94,9 @@ def create_app() -> FastAPI:
     app.include_router(goals_router)
     app.include_router(assistant_router)
     app.include_router(home_router)
+
+    # The pictures the code email points at (see `email_content`).
+    app.mount(EMAIL_ASSETS_ROUTE, StaticFiles(directory=ASSETS_DIR), name="email-assets")
 
     @app.get("/healthz", tags=["meta"])
     async def healthz() -> dict[str, str]:

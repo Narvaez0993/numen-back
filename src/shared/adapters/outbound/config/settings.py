@@ -50,6 +50,18 @@ class Settings(BaseSettings):
     # Email delivery (Resend). Without a key, codes are only logged.
     resend_api_key: str = ""
     email_from: str = "Deshka <no-reply@deshka.app>"
+    # Where the email's pictures are served from. Empty: this API's own public
+    # address, which Railway provides; with neither, the email goes out without them.
+    email_assets_url: str = ""
+    railway_public_domain: str = ""
+
+    @property
+    def email_assets_base_url(self) -> str:
+        if self.email_assets_url:
+            return self.email_assets_url
+        if self.railway_public_domain:
+            return f"https://{self.railway_public_domain}/email-assets"
+        return ""
 
     # Free-plan capacity
     categories_free_limit: int = 2

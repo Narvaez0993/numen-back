@@ -28,11 +28,13 @@ class ResendEmailSender:
         api_key: str,
         email_from: str,
         code_ttl_minutes: int,
+        assets_url: str = "",
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._api_key = api_key
         self._email_from = email_from
         self._code_ttl_minutes = code_ttl_minutes
+        self._assets_url = assets_url
         self._transport = transport
 
     async def send_verification_code(self, email: str, code: str, language: str = "es") -> None:
@@ -42,7 +44,9 @@ class ResendEmailSender:
         await self._send(email, "reset_password", code, language)
 
     async def _send(self, email: str, purpose: Purpose, code: str, language: str) -> None:
-        content = build_code_email(purpose, code, language, self._code_ttl_minutes)
+        content = build_code_email(
+            purpose, code, language, self._code_ttl_minutes, self._assets_url
+        )
         try:
             async with httpx.AsyncClient(
                 transport=self._transport, timeout=_TIMEOUT_SECONDS
