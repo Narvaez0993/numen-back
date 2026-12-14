@@ -183,3 +183,11 @@ class ImmediateUnitOfWork:
 
     async def atomic(self, operation: Callable[[], Awaitable[T]]) -> T:
         return await operation()
+
+
+class FakeUserDataEraser:
+    def __init__(self) -> None:
+        self.erased: list[UUID] = []
+
+    async def erase(self, user_id: UUID) -> None:
+        self.erased.append(user_id)

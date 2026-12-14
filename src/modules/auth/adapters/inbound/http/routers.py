@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, status
 from src.modules.auth.adapters.inbound.http.schemas import (
     AuthResponse,
     CurrentUserResponse,
+    DeleteAccountRequest,
     ForgotPasswordRequest,
     LoginRequest,
     LogoutRequest,
@@ -17,6 +18,7 @@ from src.modules.auth.adapters.inbound.http.schemas import (
     UpdatePreferencesRequest,
     VerifyEmailRequest,
 )
+from src.modules.auth.application.dto.delete_account import DeleteAccountInputDTO
 from src.modules.auth.application.dto.forgot_password import ForgotPasswordInputDTO
 from src.modules.auth.application.dto.login import LoginInputDTO
 from src.modules.auth.application.dto.register import RegisterInputDTO
@@ -28,6 +30,7 @@ from src.modules.auth.application.dto.update_preferences import UpdatePreference
 from src.modules.auth.application.dto.user_profile import UserProfileDTO
 from src.modules.auth.application.dto.verify_email import VerifyEmailInputDTO
 from src.modules.auth.application.ports.auth_repository import AuthRepository
+from src.modules.auth.application.use_cases.delete_user_account import DeleteUserAccountUseCase
 from src.modules.auth.application.use_cases.forgot_password import ForgotPasswordUseCase
 from src.modules.auth.application.use_cases.login import LoginUseCase
 from src.modules.auth.application.use_cases.logout import LogoutUseCase
@@ -94,6 +97,12 @@ def _depends_logout_use_case() -> LogoutUseCase:
     from src.core.di.container import get_container
 
     return get_container().logout_use_case
+
+
+def _depends_delete_user_account_use_case() -> DeleteUserAccountUseCase:
+    from src.core.di.container import get_container
+
+    return get_container().delete_user_account_use_case
 
 
 def _depends_auth_repository() -> AuthRepository:
@@ -197,6 +206,15 @@ async def logout(
     use_case: LogoutUseCase = Depends(_depends_logout_use_case),
 ) -> None:
     await use_case.execute(LogoutInputDTO(refresh_token=body.refresh_token))
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(
+    body: DeleteAccountRequest,
+    user_id: UUID = Depends(get_current_user_id),
+    use_case: DeleteUserAccountUseCase = Depends(_depends_delete_user_account_use_case),
+) -> None:
+    await use_case.execute(DeleteAccountInputDTO(user_id=user_id, password=body.password))
 
 
 @router.get("/me", response_model=CurrentUserResponse)

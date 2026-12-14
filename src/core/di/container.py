@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from functools import lru_cache
 
+from src.core.documents import ALL_DOCUMENTS
+from src.core.persistence.mongo_user_data_eraser import MongoUserDataEraser
 from src.modules.accounts.adapters.outbound.persistence.repositories.mongo_account_repository import (  # noqa: E501
     MongoAccountRepository,
 )
@@ -200,10 +202,12 @@ from src.modules.auth.application.ports.password_hasher import PasswordHasher
 from src.modules.auth.application.ports.refresh_token_issuer import RefreshTokenIssuer
 from src.modules.auth.application.ports.refresh_token_repository import RefreshTokenRepository
 from src.modules.auth.application.ports.token_service import TokenService
+from src.modules.auth.application.ports.user_data_eraser import UserDataEraser
 from src.modules.auth.application.ports.verification_code_repository import (
     VerificationCodeRepository,
 )
 from src.modules.auth.application.services.session_issuer import SessionIssuer
+from src.modules.auth.application.use_cases.delete_user_account import DeleteUserAccountUseCase
 from src.modules.auth.application.use_cases.forgot_password import ForgotPasswordUseCase
 from src.modules.auth.application.use_cases.login import LoginUseCase
 from src.modules.auth.application.use_cases.logout import LogoutUseCase
@@ -490,6 +494,7 @@ class Container:
     refresh_token_issuer: RefreshTokenIssuer
     email_sender: EmailSender
     currency_scope: CurrencyScope
+    user_data_eraser: UserDataEraser
 
     # Use cases (inbound ports)
     login_use_case: LoginUseCase
@@ -497,6 +502,7 @@ class Container:
     verify_email_use_case: VerifyEmailUseCase
     resend_code_use_case: ResendCodeUseCase
     forgot_password_use_case: ForgotPasswordUseCase
+    delete_user_account_use_case: DeleteUserAccountUseCase
     reset_password_use_case: ResetPasswordUseCase
     refresh_use_case: RefreshUseCase
     logout_use_case: LogoutUseCase
@@ -676,6 +682,7 @@ def build_container(settings: Settings | None = None) -> Container:
         else LoggingEmailSender()
     )
     currency_scope: CurrencyScope = SourcesCurrencyScope()
+    user_data_eraser: UserDataEraser = MongoUserDataEraser(ALL_DOCUMENTS, unit_of_work)
     category_repository: CategoryRepository = MongoCategoryRepository()
     account_repository: AccountRepository = MongoAccountRepository()
     credit_card_repository: CreditCardRepository = MongoCreditCardRepository()
@@ -1043,6 +1050,7 @@ def build_container(settings: Settings | None = None) -> Container:
         refresh_token_issuer=refresh_token_issuer,
         email_sender=email_sender,
         currency_scope=currency_scope,
+        user_data_eraser=user_data_eraser,
         login_use_case=LoginUseCase(
             auth_repository=auth_repository,
             password_hasher=password_hasher,
@@ -1073,6 +1081,11 @@ def build_container(settings: Settings | None = None) -> Container:
             clock=clock,
             code_ttl_minutes=settings.verification_code_ttl_minutes,
             resend_cooldown_seconds=settings.verification_resend_cooldown_seconds,
+        ),
+        delete_user_account_use_case=DeleteUserAccountUseCase(
+            auth_repository=auth_repository,
+            password_hasher=password_hasher,
+            user_data_eraser=user_data_eraser,
         ),
         forgot_password_use_case=ForgotPasswordUseCase(
             auth_repository=auth_repository,
