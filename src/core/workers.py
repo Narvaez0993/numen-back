@@ -13,6 +13,7 @@ from arq.connections import RedisSettings
 
 from src.core.di.container import get_container
 from src.core.documents import ALL_DOCUMENTS
+from src.core.error_reporting import init_error_reporting
 from src.modules.assistant.adapters.inbound.jobs.run_monthly_summaries import (
     run_monthly_summaries,
 )
@@ -30,6 +31,7 @@ from src.shared.adapters.outbound.persistence.mongo import close_mongo_client, i
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
     configure_logging(settings.log_level)
+    init_error_reporting(settings)
     await init_persistence(settings, ALL_DOCUMENTS)
     ctx["container"] = get_container()
 

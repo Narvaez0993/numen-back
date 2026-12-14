@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from functools import lru_cache
 
+from src.core.documents import ALL_DOCUMENTS
+from src.core.persistence.mongo_user_data_eraser import MongoUserDataEraser
 from src.modules.accounts.adapters.outbound.persistence.repositories.mongo_account_repository import (  # noqa: E501
     MongoAccountRepository,
 )
@@ -179,8 +181,12 @@ from src.modules.auth.adapters.outbound.currency.sources_currency_scope import (
     SourcesCurrencyScope,
 )
 from src.modules.auth.adapters.outbound.email.logging_email_sender import LoggingEmailSender
+from src.modules.auth.adapters.outbound.email.resend_email_sender import ResendEmailSender
 from src.modules.auth.adapters.outbound.persistence.repositories.mongo_auth_repository import (
     MongoAuthRepository,
+)
+from src.modules.auth.adapters.outbound.persistence.repositories.mongo_password_reset_code_repository import (  # noqa: E501
+    MongoPasswordResetCodeRepository,
 )
 from src.modules.auth.adapters.outbound.persistence.repositories.mongo_refresh_token_repository import (  # noqa: E501
     MongoRefreshTokenRepository,
@@ -196,15 +202,19 @@ from src.modules.auth.application.ports.password_hasher import PasswordHasher
 from src.modules.auth.application.ports.refresh_token_issuer import RefreshTokenIssuer
 from src.modules.auth.application.ports.refresh_token_repository import RefreshTokenRepository
 from src.modules.auth.application.ports.token_service import TokenService
+from src.modules.auth.application.ports.user_data_eraser import UserDataEraser
 from src.modules.auth.application.ports.verification_code_repository import (
     VerificationCodeRepository,
 )
 from src.modules.auth.application.services.session_issuer import SessionIssuer
+from src.modules.auth.application.use_cases.delete_user_account import DeleteUserAccountUseCase
+from src.modules.auth.application.use_cases.forgot_password import ForgotPasswordUseCase
 from src.modules.auth.application.use_cases.login import LoginUseCase
 from src.modules.auth.application.use_cases.logout import LogoutUseCase
 from src.modules.auth.application.use_cases.refresh import RefreshUseCase
 from src.modules.auth.application.use_cases.register import RegisterUseCase
 from src.modules.auth.application.use_cases.resend_code import ResendCodeUseCase
+from src.modules.auth.application.use_cases.reset_password import ResetPasswordUseCase
 from src.modules.auth.application.use_cases.update_display_name import (
     UpdateDisplayNameUseCase,
 )
@@ -478,17 +488,22 @@ class Container:
     clock: Clock
     unit_of_work: UnitOfWork
     verification_code_repository: VerificationCodeRepository
+    password_reset_code_repository: VerificationCodeRepository
     refresh_token_repository: RefreshTokenRepository
     code_generator: CodeGenerator
     refresh_token_issuer: RefreshTokenIssuer
     email_sender: EmailSender
     currency_scope: CurrencyScope
+    user_data_eraser: UserDataEraser
 
     # Use cases (inbound ports)
     login_use_case: LoginUseCase
     register_use_case: RegisterUseCase
     verify_email_use_case: VerifyEmailUseCase
     resend_code_use_case: ResendCodeUseCase
+    forgot_password_use_case: ForgotPasswordUseCase
+    delete_user_account_use_case: DeleteUserAccountUseCase
+    reset_password_use_case: ResetPasswordUseCase
     refresh_use_case: RefreshUseCase
     logout_use_case: LogoutUseCase
     update_display_name_use_case: UpdateDisplayNameUseCase
@@ -653,11 +668,22 @@ def build_container(settings: Settings | None = None) -> Container:
     clock: Clock = SystemClock()
     unit_of_work: UnitOfWork = MongoUnitOfWork(get_mongo_client(settings))
     verification_code_repository: VerificationCodeRepository = MongoVerificationCodeRepository()
+    password_reset_code_repository: VerificationCodeRepository = MongoPasswordResetCodeRepository()
     refresh_token_repository: RefreshTokenRepository = MongoRefreshTokenRepository()
     code_generator: CodeGenerator = SecretsCodeGenerator(length=settings.verification_code_length)
     refresh_token_issuer: RefreshTokenIssuer = SecretsRefreshTokenIssuer()
-    email_sender: EmailSender = LoggingEmailSender()
+    email_sender: EmailSender = (
+        ResendEmailSender(
+            api_key=settings.resend_api_key,
+            email_from=settings.email_from,
+            code_ttl_minutes=settings.verification_code_ttl_minutes,
+            assets_url=settings.email_assets_base_url,
+        )
+        if settings.resend_api_key
+        else LoggingEmailSender()
+    )
     currency_scope: CurrencyScope = SourcesCurrencyScope()
+    user_data_eraser: UserDataEraser = MongoUserDataEraser(ALL_DOCUMENTS, unit_of_work)
     category_repository: CategoryRepository = MongoCategoryRepository()
     account_repository: AccountRepository = MongoAccountRepository()
     credit_card_repository: CreditCardRepository = MongoCreditCardRepository()
@@ -1019,11 +1045,13 @@ def build_container(settings: Settings | None = None) -> Container:
         clock=clock,
         unit_of_work=unit_of_work,
         verification_code_repository=verification_code_repository,
+        password_reset_code_repository=password_reset_code_repository,
         refresh_token_repository=refresh_token_repository,
         code_generator=code_generator,
         refresh_token_issuer=refresh_token_issuer,
         email_sender=email_sender,
         currency_scope=currency_scope,
+        user_data_eraser=user_data_eraser,
         login_use_case=LoginUseCase(
             auth_repository=auth_repository,
             password_hasher=password_hasher,
@@ -1054,6 +1082,30 @@ def build_container(settings: Settings | None = None) -> Container:
             clock=clock,
             code_ttl_minutes=settings.verification_code_ttl_minutes,
             resend_cooldown_seconds=settings.verification_resend_cooldown_seconds,
+        ),
+        delete_user_account_use_case=DeleteUserAccountUseCase(
+            auth_repository=auth_repository,
+            password_hasher=password_hasher,
+            user_data_eraser=user_data_eraser,
+        ),
+        forgot_password_use_case=ForgotPasswordUseCase(
+            auth_repository=auth_repository,
+            password_reset_code_repository=password_reset_code_repository,
+            code_generator=code_generator,
+            email_sender=email_sender,
+            clock=clock,
+            code_ttl_minutes=settings.verification_code_ttl_minutes,
+            resend_cooldown_seconds=settings.verification_resend_cooldown_seconds,
+        ),
+        reset_password_use_case=ResetPasswordUseCase(
+            auth_repository=auth_repository,
+            password_reset_code_repository=password_reset_code_repository,
+            verification_code_repository=verification_code_repository,
+            refresh_token_repository=refresh_token_repository,
+            password_hasher=password_hasher,
+            session_issuer=session_issuer,
+            clock=clock,
+            max_attempts=settings.verification_max_attempts,
         ),
         refresh_use_case=RefreshUseCase(
             auth_repository=auth_repository,
