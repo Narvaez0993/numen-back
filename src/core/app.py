@@ -34,6 +34,9 @@ from src.modules.debts.adapters.inbound.http.routers import (
 from src.modules.goals.adapters.inbound.http.routers import (
     router as goals_router,
 )
+from src.modules.loans.adapters.inbound.http.routers import (
+    router as loans_router,
+)
 from src.modules.movements.adapters.inbound.http.routers import (
     router as movements_router,
 )
@@ -92,6 +95,7 @@ def create_app() -> FastAPI:
     app.include_router(budgets_router)
     app.include_router(debts_router)
     app.include_router(goals_router)
+    app.include_router(loans_router)
     app.include_router(assistant_router)
     app.include_router(home_router)
 

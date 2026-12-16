@@ -47,6 +47,7 @@ source_modules =
     src.modules.movements.domain
     src.modules.subscriptions.domain
     src.modules.goals.domain
+    src.modules.loans.domain
     src.modules.overview.domain
     src.modules.assistant.domain
     src.shared.domain
@@ -75,6 +76,7 @@ source_modules =
     src.modules.movements.application
     src.modules.subscriptions.application
     src.modules.goals.application
+    src.modules.loans.application
     src.modules.overview.application
     src.modules.assistant.application
     src.shared.application
@@ -348,6 +350,14 @@ forbidden_modules =
     src.modules.auth
     src.modules.assistant
 allow_indirect_imports = True
+
+[importlinter:contract:loans-hexagonal-layers]
+name = loans module — hexagonal layers (adapters → application → domain)
+type = layers
+layers =
+    src.modules.loans.adapters
+    src.modules.loans.application
+    src.modules.loans.domain
 
 [importlinter:contract:goals-hexagonal-layers]
 name = goals module — hexagonal layers (adapters → application → domain)
