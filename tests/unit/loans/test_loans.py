@@ -149,3 +149,9 @@ async def test_the_owner_deletes_it() -> None:
     loan_id = await create(repo)
     await DeleteLoanUseCase(repo).execute(DeleteLoanInputDTO(user_id=USER, loan_id=loan_id))
     assert repo.loans == []
+
+
+async def test_a_loan_needs_no_bank() -> None:
+    repo = FakeLoanRepository()
+    await create(repo, bank="  ")
+    assert repo.loans[0].bank == ""
