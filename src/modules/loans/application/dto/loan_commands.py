@@ -16,7 +16,7 @@ class LoanFieldsDTO(BaseModel):
 
     user_id: UUID
     name: str
-    bank: str
+    bank: str = ""
     kind: LoanKind
     rate_ea: float
     inflation_ea: float = 0
