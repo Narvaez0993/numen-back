@@ -66,6 +66,9 @@ from src.modules.debts.adapters.outbound.persistence.documents.shared_event_docu
 from src.modules.goals.adapters.outbound.persistence.documents.goal_document import (
     GoalDocument,
 )
+from src.modules.loans.adapters.outbound.persistence.documents.loan_document import (
+    LoanDocument,
+)
 from src.modules.movements.adapters.outbound.persistence.documents.idempotency_key_document import (
     IdempotencyKeyDocument,
 )
@@ -97,6 +100,7 @@ ALL_DOCUMENTS: list[type[Document]] = [
     CounterpartyDocument,
     SharedEventDocument,
     GoalDocument,
+    LoanDocument,
     ChatMessageDocument,
     DebtDraftDocument,
     MovementDraftDocument,

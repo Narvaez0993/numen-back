@@ -324,6 +324,14 @@ from src.modules.goals.application.use_cases.get_goals_snapshot import (
 from src.modules.goals.application.use_cases.get_top_goal import GetTopGoalUseCase
 from src.modules.goals.application.use_cases.update_goal import UpdateGoalUseCase
 from src.modules.goals.application.use_cases.withdraw import WithdrawUseCase
+from src.modules.loans.adapters.outbound.persistence.repositories.mongo_loan_repository import (
+    MongoLoanRepository,
+)
+from src.modules.loans.application.ports.loan_repository import LoanRepository
+from src.modules.loans.application.use_cases.create_loan import CreateLoanUseCase
+from src.modules.loans.application.use_cases.delete_loan import DeleteLoanUseCase
+from src.modules.loans.application.use_cases.list_loans import ListLoansUseCase
+from src.modules.loans.application.use_cases.update_loan import UpdateLoanUseCase
 from src.modules.movements.adapters.outbound.catalog.categories_category_lookup import (
     CategoriesCategoryLookup,
 )
@@ -580,6 +588,11 @@ class Container:
     create_goal_use_case: CreateGoalUseCase
     update_goal_use_case: UpdateGoalUseCase
     delete_goal_use_case: DeleteGoalUseCase
+    # Loans
+    list_loans_use_case: ListLoansUseCase
+    create_loan_use_case: CreateLoanUseCase
+    update_loan_use_case: UpdateLoanUseCase
+    delete_loan_use_case: DeleteLoanUseCase
     contribute_use_case: ContributeUseCase
     withdraw_use_case: WithdrawUseCase
 
@@ -691,6 +704,7 @@ def build_container(settings: Settings | None = None) -> Container:
     movement_repository: MovementRepository = MongoMovementRepository()
     idempotency_store: IdempotencyStore = MongoIdempotencyStore()
     goal_repository: GoalRepository = MongoGoalRepository()
+    loan_repository: LoanRepository = MongoLoanRepository()
     debt_repository: DebtRepository = MongoDebtRepository()
     # One ledger over every endpoint kind: accounts and cards move for real; a pocket
     # and a claim are no-op legs, because their money is the sum of the movements
@@ -1257,6 +1271,10 @@ def build_container(settings: Settings | None = None) -> Container:
             funds_reader=goal_funds_reader,
             active_free_limit=settings.goals_active_free_limit,
         ),
+        list_loans_use_case=ListLoansUseCase(loan_repository=loan_repository),
+        create_loan_use_case=CreateLoanUseCase(loan_repository=loan_repository),
+        update_loan_use_case=UpdateLoanUseCase(loan_repository=loan_repository),
+        delete_loan_use_case=DeleteLoanUseCase(loan_repository=loan_repository),
         delete_goal_use_case=DeleteGoalUseCase(
             goal_repository=goal_repository,
             funds_reader=goal_funds_reader,
