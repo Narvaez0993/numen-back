@@ -24,7 +24,11 @@ def ensure_name(raw: str) -> str:
 
 
 def ensure_bank(raw: str) -> str:
-    return ensure_text(raw, MAX_BANK_LENGTH, "Bank")
+    """The bank is optional: empty is a loan whose bank nobody said."""
+    bank = " ".join(raw.split())
+    if len(bank) > MAX_BANK_LENGTH:
+        raise InvalidLoanError(f"Bank must be at most {MAX_BANK_LENGTH} characters")
+    return bank
 
 
 def ensure_day(raw: str, what: str) -> str:

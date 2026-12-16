@@ -24,7 +24,8 @@ class LoanRequest(BaseModel):
     it stands after a prepayment, an adjustment to the bank's balance or an edit."""
 
     name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
-    bank: str = Field(min_length=1, max_length=MAX_BANK_LENGTH)
+    bank: str = Field(default="", max_length=MAX_BANK_LENGTH)
+    """Optional: the app no longer asks for it when a loan is created."""
     kind: Literal["fixed", "uvr"]
     rate_ea: float = Field(gt=0, lt=1)
     inflation_ea: float = Field(default=0, ge=0, lt=1)
