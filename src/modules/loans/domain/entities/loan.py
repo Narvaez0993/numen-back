@@ -3,6 +3,8 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
+from src.shared.domain.remind import DEFAULT_REMIND, Remind
+
 MAX_NAME_LENGTH = 40
 MAX_BANK_LENGTH = 40
 # Sanity bound for money in minor units, same as the rest of the app.
@@ -58,6 +60,8 @@ class Loan:
     adjusted_on: str | None
     prepayments: tuple[Prepayment, ...]
     created_at: datetime
+    remind: Remind = DEFAULT_REMIND
+    """How far ahead the reminder announces the monthly payment."""
 
     @classmethod
     def create(cls, *, user_id: UUID, created_at: datetime, **fields: object) -> "Loan":

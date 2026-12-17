@@ -15,7 +15,7 @@ dependencies = [
     "beanie>=2.0.0",
     "pymongo>=4.9.0",
     # Auth
-    "pyjwt>=2.10.0",
+    "pyjwt[crypto]>=2.10.0",
     "argon2-cffi>=23.1.0",
     # Background jobs
     "arq>=0.26.3",

@@ -25,6 +25,7 @@ class LoanDTO(BaseModel):
     extra_monthly: float
     adjusted_on: str | None
     prepayments: list[PrepaymentDTO]
+    remind: str
 
     @classmethod
     def build(cls, loan: Loan) -> "LoanDTO":
@@ -46,6 +47,7 @@ class LoanDTO(BaseModel):
                 PrepaymentDTO(id=p.id, on=p.on, amount=p.amount, mode=p.mode)
                 for p in loan.prepayments
             ],
+            remind=loan.remind,
         )
 
 

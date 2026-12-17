@@ -1,6 +1,7 @@
 """Field rules for a loan, shared by create and update."""
 
 from datetime import date
+from typing import cast
 
 from src.modules.loans.domain.entities.loan import (
     MAX_AMOUNT,
@@ -10,6 +11,7 @@ from src.modules.loans.domain.entities.loan import (
     Prepayment,
 )
 from src.modules.loans.domain.errors import InvalidLoanError
+from src.shared.domain.remind import ALLOWED_REMINDS, Remind
 
 
 def ensure_text(raw: str, limit: int, what: str) -> str:
@@ -67,3 +69,9 @@ def ensure_prepayments(items: tuple[Prepayment, ...]) -> tuple[Prepayment, ...]:
         ensure_day(item.on, "Prepayment day")
         ensure_amount(item.amount, "Prepayment")
     return items
+
+
+def ensure_remind(raw: str) -> Remind:
+    if raw not in ALLOWED_REMINDS:
+        raise InvalidLoanError(f"Invalid remind: {raw}")
+    return cast(Remind, raw)

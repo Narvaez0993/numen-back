@@ -14,12 +14,11 @@ import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
 from typing import Final
 from uuid import UUID
 
 from src.modules.assistant.application.services.small_purchases import round_half_up
-from src.shared.domain.money import is_supported_currency, minor_unit_exponent
+from src.shared.domain.money import format_money
 
 ES: Final[str] = "es"
 EN: Final[str] = "en"
@@ -905,16 +904,7 @@ def capitalize(text: str) -> str:
 
 def money(amount: int, currency: str, lang: str) -> str:
     """`$653.700` in Spanish, `$653,700` in English; cents only when there are any."""
-    exponent = minor_unit_exponent(currency) if is_supported_currency(currency) else 0
-    value = Decimal(abs(amount)).scaleb(-exponent)
-    whole = int(value)
-    cents = int((value - whole).scaleb(exponent)) if exponent else 0
-    thousands, decimal_mark = (".", ",") if lang == ES else (",", ".")
-    digits = f"{whole:,}".replace(",", thousands)
-    fraction = f"{decimal_mark}{cents:0{exponent}d}" if cents else ""
-    symbol = "€" if currency == "EUR" else "$"
-    sign = "-" if amount < 0 else ""
-    return f"{sign}{symbol}{digits}{fraction}"
+    return format_money(amount, currency, lang)
 
 
 def percent(fraction: float, lang: str) -> str:

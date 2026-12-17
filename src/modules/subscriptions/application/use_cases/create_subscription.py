@@ -4,6 +4,9 @@ from src.modules.subscriptions.application.dto.subscription import SubscriptionD
 from src.modules.subscriptions.application.dto.subscription_commands import (
     CreateSubscriptionInputDTO,
 )
+from src.modules.subscriptions.application.ports.remind_default_reader import (
+    RemindDefaultReader,
+)
 from src.modules.subscriptions.application.ports.subscription_repository import (
     SubscriptionRepository,
 )
@@ -19,6 +22,7 @@ from src.modules.subscriptions.domain.validation import (
     ensure_color,
     ensure_frequency,
     ensure_icon,
+    ensure_remind,
 )
 from src.shared.application.ports.clock import Clock
 
@@ -29,12 +33,20 @@ class CreateSubscriptionUseCase:
 
     subscription_repository: SubscriptionRepository
     references: SubscriptionReferences
+    remind_default_reader: RemindDefaultReader
     clock: Clock
 
     async def execute(self, input_dto: CreateSubscriptionInputDTO) -> SubscriptionDTO:
         source = build_source_ref(input_dto.source_type, input_dto.source_id)
         await self.references.ensure_source(input_dto.user_id, input_dto.currency, source)
         await self.references.ensure_category(input_dto.user_id, input_dto.category_id)
+
+        # Said in the form, or else whatever the person chose as their usual notice.
+        remind = ensure_remind(
+            input_dto.remind
+            if input_dto.remind is not None
+            else await self.remind_default_reader.default_remind(input_dto.user_id)
+        )
 
         subscription = Subscription.create(
             user_id=input_dto.user_id,
@@ -48,6 +60,7 @@ class CreateSubscriptionUseCase:
             icon=ensure_icon(input_dto.icon),
             color=ensure_color(input_dto.color),
             created_at=self.clock.now(),
+            remind=remind,
         )
         await self.subscription_repository.save(subscription)
         return SubscriptionDTO.from_domain(subscription, input_dto.today)

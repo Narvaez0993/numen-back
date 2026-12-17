@@ -75,6 +75,12 @@ from src.modules.movements.adapters.outbound.persistence.documents.idempotency_k
 from src.modules.movements.adapters.outbound.persistence.documents.movement_document import (
     MovementDocument,
 )
+from src.modules.notifications.adapters.outbound.persistence.documents.device_document import (
+    DeviceDocument,
+)
+from src.modules.notifications.adapters.outbound.persistence.documents.notification_settings_document import (  # noqa: E501
+    NotificationSettingsDocument,
+)
 from src.modules.subscriptions.adapters.outbound.persistence.documents.subscription_charge_document import (  # noqa: E501
     SubscriptionChargeDocument,
 )
@@ -101,6 +107,8 @@ ALL_DOCUMENTS: list[type[Document]] = [
     SharedEventDocument,
     GoalDocument,
     LoanDocument,
+    DeviceDocument,
+    NotificationSettingsDocument,
     ChatMessageDocument,
     DebtDraftDocument,
     MovementDraftDocument,

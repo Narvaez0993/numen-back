@@ -20,6 +20,7 @@ from src.modules.subscriptions.domain.entities.subscription import (
     SourceType,
 )
 from src.modules.subscriptions.domain.errors import InvalidSubscriptionError
+from src.shared.domain.remind import ALLOWED_REMINDS, Remind
 
 ALLOWED_COLORS: frozenset[str] = frozenset({"mint", "coral", "purple", "amber", "pink", "neutral"})
 DEFAULT_ICON = "refresh"
@@ -79,3 +80,9 @@ def ensure_icon(raw: str | None) -> str:
     if not icon:
         raise InvalidSubscriptionError("Icon cannot be empty")
     return icon
+
+
+def ensure_remind(raw: str) -> Remind:
+    if raw not in ALLOWED_REMINDS:
+        raise InvalidSubscriptionError(f"Invalid remind: {raw}")
+    return cast(Remind, raw)

@@ -19,6 +19,9 @@ class CreateSubscriptionRequest(BaseModel):
     category_id: str | None = None
     icon: str | None = None
     color: str | None = None
+    remind: str | None = None
+    """`same_day`, `day_before`, `three_days`, `week_before` or `none`. Absent takes
+    the default the person set for their reminders."""
 
 
 class UpdateSubscriptionRequest(BaseModel):
@@ -34,6 +37,7 @@ class UpdateSubscriptionRequest(BaseModel):
     icon: str | None = None
     color: str | None = None
     active: bool | None = None
+    remind: str | None = None
 
 
 class SubscriptionResponse(BaseModel):
@@ -51,6 +55,7 @@ class SubscriptionResponse(BaseModel):
     icon: str
     color: str
     active: bool
+    remind: str
 
 
 class SubscriptionsOverviewResponse(BaseModel):

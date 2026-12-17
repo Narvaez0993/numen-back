@@ -20,6 +20,9 @@ from src.modules.assistant.adapters.inbound.jobs.run_monthly_summaries import (
 from src.modules.assistant.adapters.inbound.jobs.run_weekly_reviews import (
     run_weekly_reviews,
 )
+from src.modules.notifications.adapters.inbound.jobs.run_payment_reminders import (
+    run_payment_reminders,
+)
 from src.modules.subscriptions.adapters.inbound.jobs.run_subscription_charges import (
     run_subscription_charges,
 )
@@ -55,6 +58,7 @@ class WorkerSettings:
     functions: ClassVar[list[Any]] = [
         heartbeat,
         run_subscription_charges,
+        run_payment_reminders,
         run_monthly_summaries,
         run_weekly_reviews,
     ]
@@ -63,6 +67,10 @@ class WorkerSettings:
         # precise as the feature needs. `run_at_startup` picks up whatever came due
         # while the worker was down (bounded by CATCH_UP_DAYS).
         cron(run_subscription_charges, minute=0, run_at_startup=True),
+        # Hourly, because each person's chosen hour falls at a different moment. Not
+        # at startup: a restart mid-hour has nothing to catch up on, and the next
+        # top of the hour is never far.
+        cron(run_payment_reminders, minute=0),
         # The 1st at 06:00 UTC: last month just closed everywhere that matters.
         # `run_at_startup` doubles as the backfill after a deploy or an outage —
         # safe because generation is idempotent (unique index + skip).

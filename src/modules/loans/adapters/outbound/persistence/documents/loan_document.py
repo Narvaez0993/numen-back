@@ -33,6 +33,8 @@ class LoanDocument(Document):
     extra_monthly: float = 0
     adjusted_on: str | None = None
     prepayments: list[PrepaymentEmbedded] = Field(default_factory=list)
+    # Absent on documents written before reminders existed: they read as the default.
+    remind: str = "day_before"
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     class Settings:

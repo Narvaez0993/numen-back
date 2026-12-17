@@ -8,6 +8,7 @@ from src.modules.loans.domain.validation import (
     ensure_pay_day,
     ensure_prepayments,
     ensure_rate,
+    ensure_remind,
 )
 
 
@@ -15,7 +16,7 @@ def checked_fields(input_dto: LoanFieldsDTO) -> dict[str, object]:
     """The loan's fields, validated, ready for the entity. One place for create and
     update so the two can never disagree on what a valid loan is."""
     is_uvr = input_dto.kind == "uvr"
-    return {
+    fields: dict[str, object] = {
         "name": ensure_name(input_dto.name),
         "bank": ensure_bank(input_dto.bank),
         "kind": input_dto.kind,
@@ -40,3 +41,7 @@ def checked_fields(input_dto: LoanFieldsDTO) -> dict[str, object]:
             )
         ),
     }
+    # Absent means "as it was": the entity's default on create, the stored one on update.
+    if input_dto.remind is not None:
+        fields["remind"] = ensure_remind(input_dto.remind)
+    return fields

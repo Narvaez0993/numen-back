@@ -54,6 +54,7 @@ class MongoSubscriptionRepository:
         existing.icon = subscription.icon
         existing.color = subscription.color
         existing.active = subscription.active
+        existing.remind = subscription.remind
         await existing.save(session=session)
 
     async def delete(self, user_id: UUID, subscription_id: str) -> bool:

@@ -20,6 +20,7 @@ from src.modules.subscriptions.domain.validation import (
     ensure_color,
     ensure_frequency,
     ensure_icon,
+    ensure_remind,
 )
 
 
@@ -85,4 +86,5 @@ class UpdateSubscriptionUseCase:
             icon=current.icon if input_dto.icon is None else ensure_icon(input_dto.icon),
             color=current.color if input_dto.color is None else ensure_color(input_dto.color),
             active=current.active if input_dto.active is None else input_dto.active,
+            remind=current.remind if input_dto.remind is None else ensure_remind(input_dto.remind),
         )

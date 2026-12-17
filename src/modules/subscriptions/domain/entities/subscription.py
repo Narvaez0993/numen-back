@@ -3,6 +3,8 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID, uuid4
 
+from src.shared.domain.remind import DEFAULT_REMIND, Remind
+
 Frequency = Literal["weekly", "monthly", "yearly"]
 SourceType = Literal["account", "credit_card"]
 
@@ -56,6 +58,9 @@ class Subscription:
     color: str
     active: bool
     created_at: datetime
+    remind: Remind = DEFAULT_REMIND
+    """How far ahead the reminder announces each charge. Defaulted so a subscription
+    stored before reminders existed reads as the day before."""
 
     @classmethod
     def create(
@@ -72,6 +77,7 @@ class Subscription:
         icon: str,
         color: str,
         created_at: datetime,
+        remind: Remind = DEFAULT_REMIND,
     ) -> "Subscription":
         return cls(
             id=str(uuid4()),
@@ -87,6 +93,7 @@ class Subscription:
             color=color,
             active=True,
             created_at=created_at,
+            remind=remind,
         )
 
     def with_changes(self, **changes: object) -> "Subscription":

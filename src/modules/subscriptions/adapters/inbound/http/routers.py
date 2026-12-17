@@ -93,6 +93,7 @@ async def create_subscription(
             category_id=body.category_id,
             icon=body.icon,
             color=body.color,
+            remind=body.remind,
         )
     )
     return SubscriptionResponse(**output.model_dump())
@@ -123,6 +124,7 @@ async def update_subscription(
             icon=body.icon,
             color=body.color,
             active=body.active,
+            remind=body.remind,
         )
     )
     return SubscriptionResponse(**output.model_dump())
