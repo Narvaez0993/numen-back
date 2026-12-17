@@ -28,6 +28,8 @@ class LoanFieldsDTO(BaseModel):
     extra_monthly: float = 0
     adjusted_on: str | None = None
     prepayments: list[PrepaymentDTO] = []
+    remind: str | None = None
+    """`None` leaves the notice as it is (the day before on a new loan)."""
 
 
 class CreateLoanInputDTO(LoanFieldsDTO):

@@ -6,6 +6,7 @@ from src.modules.loans.adapters.outbound.persistence.documents.loan_document imp
     PrepaymentEmbedded,
 )
 from src.modules.loans.domain.entities.loan import Loan, LoanKind, Prepayment, PrepaymentMode
+from src.shared.domain.remind import as_remind
 
 
 class LoanMapper:
@@ -31,6 +32,7 @@ class LoanMapper:
                 for p in doc.prepayments
             ),
             created_at=doc.created_at,
+            remind=as_remind(doc.remind),
         )
 
     @staticmethod
@@ -55,4 +57,5 @@ class LoanMapper:
                 for p in loan.prepayments
             ],
             created_at=loan.created_at,
+            remind=loan.remind,
         )

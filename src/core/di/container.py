@@ -388,6 +388,42 @@ from src.modules.movements.application.use_cases.summarize_movements import (
     SummarizeMovementsUseCase,
 )
 from src.modules.movements.application.use_cases.update_movement import UpdateMovementUseCase
+from src.modules.notifications.adapters.outbound.auth.auth_recipient_reader import (
+    AuthRecipientReader,
+)
+from src.modules.notifications.adapters.outbound.loans.loans_terms_reader import (
+    LoansTermsReader,
+)
+from src.modules.notifications.adapters.outbound.persistence.repositories.mongo_device_repository import (  # noqa: E501
+    MongoDeviceRepository,
+)
+from src.modules.notifications.adapters.outbound.persistence.repositories.mongo_settings_repository import (  # noqa: E501
+    MongoSettingsRepository,
+)
+from src.modules.notifications.adapters.outbound.push.fcm_push_sender import build_push_sender
+from src.modules.notifications.adapters.outbound.subscriptions.subscriptions_schedule_reader import (  # noqa: E501
+    SubscriptionsScheduleReader,
+)
+from src.modules.notifications.application.ports.device_repository import DeviceRepository
+from src.modules.notifications.application.ports.push_sender import PushSender
+from src.modules.notifications.application.ports.settings_repository import (
+    SettingsRepository as NotificationSettingsRepository,
+)
+from src.modules.notifications.application.use_cases.get_settings import (
+    GetSettingsUseCase as GetNotificationSettingsUseCase,
+)
+from src.modules.notifications.application.use_cases.register_device import (
+    RegisterDeviceUseCase,
+)
+from src.modules.notifications.application.use_cases.send_payment_reminders import (
+    SendPaymentRemindersUseCase,
+)
+from src.modules.notifications.application.use_cases.unregister_device import (
+    UnregisterDeviceUseCase,
+)
+from src.modules.notifications.application.use_cases.update_settings import (
+    UpdateSettingsUseCase as UpdateNotificationSettingsUseCase,
+)
 from src.modules.overview.adapters.outbound.balance.accounts_balance_reader import (
     AccountsBalanceReader,
 )
@@ -427,6 +463,9 @@ from src.modules.subscriptions.adapters.outbound.ledger.accounts_source_reader i
 )
 from src.modules.subscriptions.adapters.outbound.ledger.movements_expense_recorder import (
     MovementsExpenseRecorder,
+)
+from src.modules.subscriptions.adapters.outbound.notifications.notifications_remind_default_reader import (  # noqa: E501
+    NotificationsRemindDefaultReader,
 )
 from src.modules.subscriptions.adapters.outbound.persistence.repositories.mongo_charge_repository import (  # noqa: E501
     MongoChargeRepository,
@@ -613,6 +652,16 @@ class Container:
     skip_charge_use_case: SkipChargeUseCase
     open_due_charges_use_case: OpenDueChargesUseCase
     settle_unconfirmed_charges_use_case: SettleUnconfirmedChargesUseCase
+
+    # Notifications — devices, reminder settings and the hourly reminder job
+    device_repository: DeviceRepository
+    notification_settings_repository: NotificationSettingsRepository
+    push_sender: PushSender
+    register_device_use_case: RegisterDeviceUseCase
+    unregister_device_use_case: UnregisterDeviceUseCase
+    get_notification_settings_use_case: GetNotificationSettingsUseCase
+    update_notification_settings_use_case: UpdateNotificationSettingsUseCase
+    send_payment_reminders_use_case: SendPaymentRemindersUseCase
 
     # Overview (Home) — the only module that reads across the others
     list_upcoming_charges_use_case: ListUpcomingChargesUseCase
@@ -842,6 +891,14 @@ def build_container(settings: Settings | None = None) -> Container:
         source_reader=subscription_source_reader,
         category_reader=subscription_category_reader,
     )
+
+    device_repository: DeviceRepository = MongoDeviceRepository()
+    notification_settings_repository: NotificationSettingsRepository = MongoSettingsRepository()
+    push_sender: PushSender = build_push_sender(settings.firebase_service_account_json)
+    get_notification_settings_use_case = GetNotificationSettingsUseCase(
+        settings_repository=notification_settings_repository,
+    )
+    list_loans_use_case = ListLoansUseCase(loan_repository=loan_repository)
 
     charge_repository: ChargeRepository = MongoChargeRepository()
     # The charge engine records through the movements use case, never its collection:
@@ -1271,7 +1328,7 @@ def build_container(settings: Settings | None = None) -> Container:
             funds_reader=goal_funds_reader,
             active_free_limit=settings.goals_active_free_limit,
         ),
-        list_loans_use_case=ListLoansUseCase(loan_repository=loan_repository),
+        list_loans_use_case=list_loans_use_case,
         create_loan_use_case=CreateLoanUseCase(loan_repository=loan_repository),
         update_loan_use_case=UpdateLoanUseCase(loan_repository=loan_repository),
         delete_loan_use_case=DeleteLoanUseCase(loan_repository=loan_repository),
@@ -1285,6 +1342,29 @@ def build_container(settings: Settings | None = None) -> Container:
             funds_reader=goal_funds_reader,
             transfer_recorder=goal_transfer_recorder,
         ),
+        device_repository=device_repository,
+        notification_settings_repository=notification_settings_repository,
+        push_sender=push_sender,
+        register_device_use_case=RegisterDeviceUseCase(
+            device_repository=device_repository,
+            clock=clock,
+        ),
+        unregister_device_use_case=UnregisterDeviceUseCase(device_repository=device_repository),
+        get_notification_settings_use_case=get_notification_settings_use_case,
+        update_notification_settings_use_case=UpdateNotificationSettingsUseCase(
+            settings_repository=notification_settings_repository,
+        ),
+        send_payment_reminders_use_case=SendPaymentRemindersUseCase(
+            settings_repository=notification_settings_repository,
+            device_repository=device_repository,
+            recipient_reader=AuthRecipientReader(auth_repository=auth_repository),
+            subscription_reader=SubscriptionsScheduleReader(
+                subscription_repository=subscription_repository,
+            ),
+            loan_reader=LoansTermsReader(list_loans=list_loans_use_case),
+            push_sender=push_sender,
+            clock=clock,
+        ),
         subscription_repository=subscription_repository,
         subscription_source_reader=subscription_source_reader,
         subscription_category_reader=subscription_category_reader,
@@ -1293,6 +1373,9 @@ def build_container(settings: Settings | None = None) -> Container:
         create_subscription_use_case=CreateSubscriptionUseCase(
             subscription_repository=subscription_repository,
             references=subscription_references,
+            remind_default_reader=NotificationsRemindDefaultReader(
+                get_settings=get_notification_settings_use_case,
+            ),
             clock=clock,
         ),
         update_subscription_use_case=UpdateSubscriptionUseCase(

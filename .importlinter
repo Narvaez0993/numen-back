@@ -48,6 +48,7 @@ source_modules =
     src.modules.subscriptions.domain
     src.modules.goals.domain
     src.modules.loans.domain
+    src.modules.notifications.domain
     src.modules.overview.domain
     src.modules.assistant.domain
     src.shared.domain
@@ -77,6 +78,7 @@ source_modules =
     src.modules.subscriptions.application
     src.modules.goals.application
     src.modules.loans.application
+    src.modules.notifications.application
     src.modules.overview.application
     src.modules.assistant.application
     src.shared.application
@@ -97,6 +99,7 @@ forbidden_modules =
     src.modules.accounts.adapters
     src.modules.movements.adapters
     src.modules.subscriptions.adapters
+    src.modules.notifications.adapters
     src.modules.overview.adapters
     src.modules.assistant.adapters
 
@@ -255,6 +258,7 @@ forbidden_modules =
     src.modules.movements
     src.modules.auth
     src.modules.assistant
+    src.modules.notifications
 
 [importlinter:contract:budgets-hexagonal-layers]
 name = budgets module — hexagonal layers (adapters → application → domain)
@@ -401,6 +405,55 @@ forbidden_modules =
     src.modules.subscriptions
     src.modules.budgets
     src.modules.debts
+    src.modules.auth
+    src.modules.assistant
+
+[importlinter:contract:notifications-hexagonal-layers]
+name = notifications module — hexagonal layers (adapters → application → domain)
+type = layers
+layers =
+    src.modules.notifications.adapters
+    src.modules.notifications.application
+    src.modules.notifications.domain
+
+[importlinter:contract:notifications-inbound-forbids-outbound]
+name = notifications — adapters/inbound cannot import adapters/outbound (direct)
+type = forbidden
+source_modules =
+    src.modules.notifications.adapters.inbound
+forbidden_modules =
+    src.modules.notifications.adapters.outbound
+allow_indirect_imports = True
+
+[importlinter:contract:notifications-outbound-forbids-inbound]
+name = notifications — adapters/outbound cannot import adapters/inbound (direct)
+type = forbidden
+source_modules =
+    src.modules.notifications.adapters.outbound
+forbidden_modules =
+    src.modules.notifications.adapters.inbound
+allow_indirect_imports = True
+
+# A reminder is about payments it does not own: a subscription's charge days and a
+# loan's terms. The hexagon says what it needs through `SubscriptionScheduleReader`,
+# `LoanTermsReader` and `RecipientReader`, and only the outermost adapters know that
+# subscriptions, loans and auth answer.
+[importlinter:contract:notifications-hexagon-independent-of-siblings]
+name = notifications — the hexagon cannot import sibling modules (only its adapters may)
+type = forbidden
+source_modules =
+    src.modules.notifications.domain
+    src.modules.notifications.application
+forbidden_modules =
+    src.modules.accounts
+    src.modules.categories
+    src.modules.movements
+    src.modules.subscriptions
+    src.modules.budgets
+    src.modules.debts
+    src.modules.goals
+    src.modules.loans
+    src.modules.overview
     src.modules.auth
     src.modules.assistant
 

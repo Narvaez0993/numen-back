@@ -7,6 +7,7 @@ from src.modules.loans.domain.entities.loan import (
     MAX_NAME_LENGTH,
     MAX_PREPAYMENTS,
 )
+from src.shared.domain.remind import Remind
 
 # Amounts are in the minor unit of the user's currency, which the server owns: no
 # request body carries a currency.
@@ -37,10 +38,14 @@ class LoanRequest(BaseModel):
     extra_monthly: float = Field(default=0, ge=0)
     adjusted_on: str | None = None
     prepayments: list[PrepaymentBody] = Field(default_factory=list, max_length=MAX_PREPAYMENTS)
+    remind: Remind | None = None
+    """How far ahead the monthly payment is announced. Absent keeps what the loan
+    already has (the day before on a new one)."""
 
 
 class LoanResponse(LoanRequest):
     id: str
+    remind: Remind
 
 
 class LoansResponse(BaseModel):

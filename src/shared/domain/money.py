@@ -51,3 +51,17 @@ def to_minor_units(major: Decimal | str, code: str) -> int:
         Decimal("1"), rounding=ROUND_HALF_UP
     )
     return int(scaled)
+
+
+def format_money(amount: int, currency: str, lang: str) -> str:
+    """`$653.700` in Spanish, `$653,700` in English; cents only when there are any."""
+    exponent = _MINOR_UNIT_EXPONENTS.get(currency, 0)
+    value = Decimal(abs(amount)).scaleb(-exponent)
+    whole = int(value)
+    cents = int((value - whole).scaleb(exponent)) if exponent else 0
+    thousands, decimal_mark = (".", ",") if lang == "es" else (",", ".")
+    digits = f"{whole:,}".replace(",", thousands)
+    fraction = f"{decimal_mark}{cents:0{exponent}d}" if cents else ""
+    symbol = "€" if currency == "EUR" else "$"
+    sign = "-" if amount < 0 else ""
+    return f"{sign}{symbol}{digits}{fraction}"
