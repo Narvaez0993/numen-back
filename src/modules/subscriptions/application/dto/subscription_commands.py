@@ -18,6 +18,8 @@ class CreateSubscriptionInputDTO(BaseModel):
     category_id: str | None = None
     icon: str | None = None
     color: str | None = None
+    remind: str | None = None
+    """`None` takes the person's own default (see `RemindDefaultReader`)."""
 
 
 class UpdateSubscriptionInputDTO(BaseModel):
@@ -41,6 +43,7 @@ class UpdateSubscriptionInputDTO(BaseModel):
     icon: str | None = None
     color: str | None = None
     active: bool | None = None
+    remind: str | None = None
 
 
 class DeleteSubscriptionInputDTO(BaseModel):

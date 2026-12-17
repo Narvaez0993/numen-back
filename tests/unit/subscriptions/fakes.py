@@ -17,6 +17,7 @@ from src.modules.subscriptions.domain.entities.subscription_charge import (
     ChargeStatus,
     SubscriptionCharge,
 )
+from src.shared.domain.remind import Remind
 
 T = TypeVar("T")
 
@@ -89,6 +90,16 @@ class FakeCategoryReader:
         return category_id in self.known
 
 
+class FakeRemindDefaultReader:
+    """The notice the person chose for reminders in general."""
+
+    def __init__(self, default: str = "day_before") -> None:
+        self.default = default
+
+    async def default_remind(self, user_id: UUID) -> str:
+        return self.default
+
+
 def subscription(
     *,
     user_id: UUID | None = None,
@@ -100,6 +111,7 @@ def subscription(
     category_id: str | None = "subs",
     active: bool = True,
     created_at: datetime = FIXED_NOW,
+    remind: Remind = "day_before",
 ) -> Subscription:
     return Subscription(
         id=str(uuid4()),
@@ -115,6 +127,7 @@ def subscription(
         color="coral",
         active=active,
         created_at=created_at,
+        remind=remind,
     )
 
 

@@ -24,6 +24,8 @@ class SubscriptionDocument(Document):
     icon: str
     color: str
     active: bool = True
+    # Absent on documents written before reminders existed: they read as the default.
+    remind: str = "day_before"
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     class Settings:

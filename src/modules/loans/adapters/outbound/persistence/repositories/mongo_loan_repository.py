@@ -47,6 +47,7 @@ class MongoLoanRepository:
             "extra_monthly",
             "adjusted_on",
             "prepayments",
+            "remind",
         ):
             setattr(existing, field, getattr(fresh, field))
         await existing.save(session=session)

@@ -10,6 +10,7 @@ from src.modules.subscriptions.domain.entities.subscription import (
     SourceType,
     Subscription,
 )
+from src.shared.domain.remind import as_remind
 
 
 class SubscriptionMapper:
@@ -29,6 +30,7 @@ class SubscriptionMapper:
             color=doc.color,
             active=doc.active,
             created_at=doc.created_at,
+            remind=as_remind(doc.remind),
         )
 
     @staticmethod
@@ -48,4 +50,5 @@ class SubscriptionMapper:
             color=subscription.color,
             active=subscription.active,
             created_at=subscription.created_at,
+            remind=subscription.remind,
         )

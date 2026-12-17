@@ -104,6 +104,10 @@ class Settings(BaseSettings):
     r2_bucket: str = "deshka-receipts"
 
     # Sentry
+    # Push notifications (Firebase Cloud Messaging): the service account's JSON, as
+    # text. Empty means pushes are logged instead of sent.
+    firebase_service_account_json: str = ""
+
     sentry_dsn: str = ""
 
 

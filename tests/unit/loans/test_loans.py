@@ -4,7 +4,12 @@ never reachable from another account."""
 from uuid import UUID, uuid4
 
 import pytest
+from pydantic import ValidationError
 
+from src.modules.loans.adapters.inbound.http.schemas import LoanRequest
+from src.modules.loans.adapters.outbound.persistence.documents.loan_document import (
+    LoanDocument,
+)
 from src.modules.loans.application.dto.loan import PrepaymentDTO
 from src.modules.loans.application.dto.loan_commands import (
     CreateLoanInputDTO,
@@ -155,3 +160,41 @@ async def test_a_loan_needs_no_bank() -> None:
     repo = FakeLoanRepository()
     await create(repo, bank="  ")
     assert repo.loans[0].bank == ""
+
+
+async def test_a_new_loan_is_announced_the_day_before_unless_it_says_otherwise() -> None:
+    repo = FakeLoanRepository()
+    await create(repo)
+    await create(repo, remind="week_before")
+    assert [loan.remind for loan in repo.loans] == ["day_before", "week_before"]
+    listed = await ListLoansUseCase(repo).execute(ListLoansInputDTO(user_id=USER))
+    assert [loan.remind for loan in listed.loans] == ["day_before", "week_before"]
+
+
+async def test_an_update_changes_the_notice_only_when_it_carries_one() -> None:
+    repo = FakeLoanRepository()
+    loan_id = await create(repo, remind="three_days")
+
+    async def update(**over: object) -> str:
+        output = await UpdateLoanUseCase(repo).execute(
+            UpdateLoanInputDTO(user_id=USER, loan_id=loan_id, **fields(**over))  # type: ignore[arg-type]
+        )
+        return output.remind
+
+    # A client that predates the field sends the loan without it: nothing is lost.
+    assert await update(balance=140_000_000) == "three_days"
+    assert await update(remind="none") == "none"
+
+
+async def test_an_unknown_notice_is_refused_by_the_use_case_and_by_the_body() -> None:
+    repo = FakeLoanRepository()
+    with pytest.raises(InvalidLoanError):
+        await create(repo, remind="two_days")
+    assert repo.loans == []
+    with pytest.raises(ValidationError):
+        LoanRequest(**fields(remind="two_days"))  # type: ignore[arg-type]
+    assert LoanRequest(**fields()).remind is None  # type: ignore[arg-type]
+
+
+def test_a_loan_stored_before_reminders_existed_reads_as_the_day_before() -> None:
+    assert LoanDocument.model_fields["remind"].default == "day_before"

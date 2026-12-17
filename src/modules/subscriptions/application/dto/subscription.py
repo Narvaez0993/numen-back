@@ -28,6 +28,7 @@ class SubscriptionDTO(BaseModel):
     icon: str
     color: str
     active: bool
+    remind: str
 
     @classmethod
     def from_domain(cls, subscription: Subscription, today: str) -> "SubscriptionDTO":
@@ -45,6 +46,7 @@ class SubscriptionDTO(BaseModel):
             icon=subscription.icon,
             color=subscription.color,
             active=subscription.active,
+            remind=subscription.remind,
         )
 
 
