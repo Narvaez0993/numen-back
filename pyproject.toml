@@ -25,6 +25,8 @@ dependencies = [
     "openai>=1.60.0",
     # Storage
     "aioboto3>=13.3.0",
+    # Time zones — the IANA database, for hosts whose image ships without one
+    "tzdata>=2025.1",
     # Observability
     "structlog>=24.4.0",
     "sentry-sdk[fastapi]>=2.20.0",

@@ -24,6 +24,8 @@ class UserProfileDTO(BaseModel):
     currency: str
     theme: str
     objective: str | None
+    timezone: str
+    """Always a zone: Bogotá until the app reports the device's."""
 
     @classmethod
     def from_domain(cls, user: User) -> "UserProfileDTO":
@@ -38,4 +40,5 @@ class UserProfileDTO(BaseModel):
             currency=user.preferences.currency,
             theme=user.preferences.theme,
             objective=user.preferences.objective,
+            timezone=user.preferences.effective_timezone,
         )

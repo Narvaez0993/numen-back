@@ -141,6 +141,7 @@ def facts(**overrides: object) -> CorteFacts:
     rows = [*june_rows(), *july_rows()]
     base: dict[str, object] = {
         "period": PERIOD,
+        "currency": "COP",
         "summary": month_summary(rows, PERIOD),
         "previous_months": (
             month_summary(rows, "2026-06"),
@@ -602,7 +603,14 @@ def test_nothing_to_play_when_all_is_capped() -> None:
 
 
 def user(uid: UUID = USER_ID, language: str = "es") -> UserView:
-    return UserView(user_id=uid, tier="free", language=language, currency="COP", objective=None)
+    return UserView(
+        user_id=uid,
+        tier="free",
+        language=language,
+        currency="COP",
+        objective=None,
+        timezone="America/Bogota",
+    )
 
 
 class StubBudgetsReader:

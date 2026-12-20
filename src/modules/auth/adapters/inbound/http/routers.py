@@ -253,6 +253,7 @@ async def update_my_preferences(
             currency=body.currency,
             theme=body.theme,
             objective=body.objective,
+            timezone=body.timezone,
         )
     )
     return CurrentUserResponse(**output.model_dump())

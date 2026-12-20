@@ -623,8 +623,8 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
     _spec(
         STAGE_TOOL,
         "Stage a movement DRAFT from what the user said. It is NOT saved: the user "
-        "sees a confirmation card. Amount goes in MAJOR units exactly as spoken "
-        "('25 mil' pesos → 25000). Use ids from the context catalog. Reference the "
+        "sees a confirmation card. Amount goes in MAJOR units of the user's currency, "
+        "exactly as spoken. Use ids from the context catalog. Reference the "
         "returned draft_id in a draft block of your final answer — otherwise the "
         "draft is dropped.",
         {
@@ -633,13 +633,14 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
                 "type": "number",
                 "description": (
                     f"{_AMOUNT_FORMAT} A magnitude word "
+                    "(thousand, million — in whatever language the user speaks) "
                     "MULTIPLIES what comes before it and is never concatenated: "
-                    "'25 mil' is 25000, and '3 millones 800' / '3 millones "
-                    "ochocientos' are both 3800000 — never 3800. Dictation often "
+                    "'25 thousand' is 25000, and '3 million 800' / '3 million "
+                    "eight hundred' are both 3800000 — never 3800. Dictation often "
                     "digitizes half a phrase and leaves the magnitude as a word, "
                     "so read the words, not the digit string. A bare number "
                     "trailing a magnitude takes the next rank down: after "
-                    "'millones', '800' means 800 thousand. A number inside a "
+                    "'million', '800' means 800 thousand. A number inside a "
                     "product name ('play 5', 'iphone 15') is neither a quantity "
                     "nor a price — never multiply the amount by it."
                 ),
@@ -670,7 +671,7 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
     _spec(
         STAGE_DEBT_TOOL,
         "Stage a DEBT draft when the user mentions money lent or borrowed between "
-        "them and a person — 'le presté 50 mil a Andrés', 'mi amigo me debe 5.000', "
+        "them and a person — 'le presté 50 a Andrés', 'mi amigo me debe 5', "
         "'le quedé debiendo a mi mamá'. This is NOT an expense: lending turns cash "
         "into a claim and the user is no poorer for it. It is not saved either — "
         "the user sees a confirmation card. Reference the returned debt_draft_id in "
@@ -698,8 +699,9 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
                 "type": "number",
                 "description": (
                     f"{_AMOUNT_FORMAT} A magnitude word "
+                    "(thousand, million — in whatever language the user speaks) "
                     "MULTIPLIES what comes before it and is never concatenated: "
-                    "'25 mil' is 25000 and '3 millones 800' is 3800000, never 3800."
+                    "'25 thousand' is 25000 and '3 million 800' is 3800000, never 3800."
                 ),
             },
             "account_id": {
@@ -721,8 +723,8 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
     ),
     _spec(
         STAGE_DEBT_PAYMENT_TOOL,
-        "Stage an ABONO on a debt that ALREADY EXISTS — 'Santiago me pagó 2.000', "
-        "'le aboné 20 mil a mi mamá', 'me devolvieron la mitad'. Use this, never "
+        "Stage an ABONO on a debt that ALREADY EXISTS — 'Santiago me pagó 20', "
+        "'le aboné 20 a mi mamá', 'me devolvieron la mitad'. Use this, never "
         f"{STAGE_DEBT_TOOL}, when the money is paying an existing debt DOWN: opening "
         "a second debt for the same person is the one mistake that quietly doubles "
         "what they owe. Not saved — the user sees a confirmation card. Reference the "
@@ -733,7 +735,7 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
                 "maxLength": MAX_COUNTERPARTY_NAME,
                 "description": (
                     "The person, ONLY if the user named them. OMIT it otherwise — "
-                    "'me pagaron 2.000 de una deuda' names nobody, and that is fine: "
+                    "'me pagaron 20 de una deuda' names nobody, and that is fine: "
                     "the card shows the user their open debts to pick from. Never "
                     "ask 'who paid you?' in words; the app already has the list."
                 ),
@@ -742,7 +744,8 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
                 "type": "number",
                 "description": (
                     f"{_AMOUNT_FORMAT} A magnitude word "
-                    "MULTIPLIES what comes before it: '25 mil' is 25000."
+                    "(thousand, million — in whatever language the user speaks) "
+                    "MULTIPLIES what comes before it: '25 thousand' is 25000."
                 ),
             },
             "account_id": {

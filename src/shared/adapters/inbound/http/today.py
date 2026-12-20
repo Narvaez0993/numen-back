@@ -9,12 +9,14 @@ It also makes those endpoints deterministic in tests.
 from datetime import UTC, datetime
 
 from src.shared.domain.errors import ValidationError
+from src.shared.domain.timezones import local_today
 
 
-def resolve_today(raw: str | None) -> str:
-    """`YYYY-MM-DD` from the query, or the server's UTC date when absent."""
+def resolve_today(raw: str | None, timezone: str) -> str:
+    """`YYYY-MM-DD` from the query — the client's word wins — or, when absent, the
+    day it is right now in the caller's own time zone."""
     if raw is None:
-        return datetime.now(UTC).date().isoformat()
+        return local_today(datetime.now(UTC), timezone).isoformat()
     try:
         return datetime.strptime(raw, "%Y-%m-%d").date().isoformat()
     except ValueError as exc:

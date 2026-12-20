@@ -19,6 +19,7 @@ from typing import Final
 
 from src.modules.assistant.application.ports.movements_reader import MovementRowView
 from src.modules.assistant.domain.periods import round_to_nice_down
+from src.shared.domain.money import is_supported_currency, scale_cop_constant
 
 SMALL_PERCENTILE: Final[float] = 0.30
 MIN_SAMPLE: Final[int] = 10
@@ -28,16 +29,19 @@ MIN_SHARE_OF_MONTH: Final[float] = 0.05
 MAX_GROUPS: Final[int] = 4
 MIN_REPEATS: Final[int] = 5
 
-THRESHOLD_BOUNDS: Final[Mapping[str, tuple[int, int]]] = {
-    # Minor units. COP is the product's home (no decimals): $10.000-$40.000. The rest
-    # scale that band at round exchange rates (~4.000 COP per USD/EUR, ~220 per MXN):
-    # US$2,50-US$10 and MX$50-MX$200, in cents.
-    "COP": (10_000, 40_000),
-    "USD": (250, 1_000),
-    "EUR": (250, 1_000),
-    "MXN": (5_000, 20_000),
-}
-"""A currency missing here has no "small" band: the story simply does not play."""
+THRESHOLD_BOUNDS_COP: Final[tuple[int, int]] = (10_000, 40_000)
+"""The product's home band, in pesos: "small" is never below $10.000 nor above
+$40.000. Every other currency gets the same band sized to it."""
+
+
+def threshold_bounds(currency: str) -> tuple[int, int] | None:
+    """The "small" band in `currency`'s minor units — COP's, sized with round
+    figures (US$2-US$10, MX$50-MX$200, CLP$2.000-$10.000). `None` only for a
+    currency the product does not support: the story simply does not play."""
+    if not is_supported_currency(currency):
+        return None
+    floor, ceiling = THRESHOLD_BOUNDS_COP
+    return scale_cop_constant(floor, currency), scale_cop_constant(ceiling, currency)
 
 
 def fold_text(text: str) -> str:
@@ -63,7 +67,7 @@ def nearest_rank(values: Sequence[int], fraction: float) -> int:
 def small_threshold(window: Sequence[MovementRowView], currency: str) -> int | None:
     """The user's own "small", or `None` when it cannot be measured (too few
     purchases, or a currency without a band)."""
-    bounds = THRESHOLD_BOUNDS.get(currency)
+    bounds = threshold_bounds(currency)
     if bounds is None:
         return None
     amounts = [row.amount for row in window if is_purchase(row)]

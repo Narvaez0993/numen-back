@@ -191,3 +191,66 @@ async def test_a_user_starts_without_an_objective() -> None:
     )
 
     assert output.objective is None
+
+
+# --- time zone ---
+
+
+@pytest.mark.asyncio
+async def test_a_user_reads_as_bogota_until_their_app_says_where_they_are() -> None:
+    user = make_user(verified=True)
+    assert user.preferences.timezone is None
+
+    output = await build(InMemoryAuthRepository(user)).execute(
+        UpdatePreferencesInputDTO(user_id=user.id, theme="dark")
+    )
+
+    assert output.timezone == "America/Bogota"
+
+
+@pytest.mark.asyncio
+async def test_the_time_zone_is_stored_and_travels_in_the_profile() -> None:
+    user = make_user(verified=True)
+    repository = InMemoryAuthRepository(user)
+
+    output = await build(repository).execute(
+        UpdatePreferencesInputDTO(user_id=user.id, timezone="Europe/Madrid")
+    )
+
+    assert output.timezone == "Europe/Madrid"
+    stored = await repository.find_by_id(user.id)
+    assert stored is not None
+    assert stored.preferences.timezone == "Europe/Madrid"
+    assert stored.preferences.effective_timezone == "Europe/Madrid"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad", ["Madrid", "europe/madrid", "UTC+2", "+02:00", ""])
+async def test_something_that_is_not_an_iana_zone_is_refused(bad: str) -> None:
+    user = make_user(verified=True)
+    repository = InMemoryAuthRepository(user)
+
+    with pytest.raises(InvalidPreferencesError) as raised:
+        await build(repository).execute(UpdatePreferencesInputDTO(user_id=user.id, timezone=bad))
+
+    assert raised.value.http_status == 422
+    stored = await repository.find_by_id(user.id)
+    assert stored is not None
+    assert stored.preferences.timezone is None
+
+
+@pytest.mark.asyncio
+async def test_an_absent_time_zone_keeps_the_stored_one_and_moves_no_money() -> None:
+    user = make_user(verified=True)
+    repository = InMemoryAuthRepository(user)
+    scope = FakeCurrencyScope(history=True)
+    await build(repository, scope).execute(
+        UpdatePreferencesInputDTO(user_id=user.id, timezone="Pacific/Honolulu")
+    )
+
+    output = await build(repository, scope).execute(
+        UpdatePreferencesInputDTO(user_id=user.id, language="en")
+    )
+
+    assert (output.timezone, output.language) == ("Pacific/Honolulu", "en")
+    assert scope.restamped == []  # a zone change is never a currency change

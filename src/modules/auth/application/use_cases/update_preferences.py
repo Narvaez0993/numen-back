@@ -39,6 +39,7 @@ class UpdatePreferencesUseCase:
             currency=input_dto.currency,
             theme=input_dto.theme,
             objective=input_dto.objective,
+            timezone=input_dto.timezone,
         )
         currency_changed = preferences.currency != user.preferences.currency
         if currency_changed and await self.currency_scope.has_history(input_dto.user_id):

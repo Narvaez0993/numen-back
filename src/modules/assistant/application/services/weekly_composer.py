@@ -86,6 +86,8 @@ class WeeklyFacts:
     """Everything the weekly coach may look at, frozen at composition time."""
 
     period: str
+    currency: str
+    """The user's home currency — required, never assumed."""
     week: PeriodSummaryView
     month_to_date: PeriodSummaryView
     category_names: Mapping[str, str]
@@ -115,7 +117,6 @@ class WeeklyFacts:
     category_caps_free_limit: int = 0
     language: str = ES
     user_key: str = ""
-    currency: str = "COP"
 
     @property
     def pending_charges(self) -> int:

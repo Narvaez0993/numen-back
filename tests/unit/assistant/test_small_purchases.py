@@ -9,8 +9,10 @@ from src.modules.assistant.application.services.small_purchases import (
     small_purchases,
     small_purchases_story,
     small_threshold,
+    threshold_bounds,
     top_repeated,
 )
+from src.shared.domain.money import SUPPORTED_CURRENCIES
 from tests.unit.assistant.story_builders import NAMES, every_day, repeat, row
 
 
@@ -34,9 +36,19 @@ def test_the_threshold_is_clamped_per_currency() -> None:
     big = amounts(*[200_000] * 12)
     assert small_threshold(tiny, "COP") == 10_000
     assert small_threshold(big, "COP") == 40_000
-    # USD is in cents: the band is US$2,50 - US$10.
-    assert small_threshold(amounts(*[99] * 12), "USD") == 250
+    # USD is in cents: the band is US$2 - US$10 (the peso band, sized to dollars).
+    assert small_threshold(amounts(*[99] * 12), "USD") == 200
     assert small_threshold(amounts(*[9_999] * 12), "USD") == 1_000
+
+
+def test_every_supported_currency_has_a_band() -> None:
+    for code in SUPPORTED_CURRENCIES:
+        bounds = threshold_bounds(code)
+        assert bounds is not None, code
+        floor, ceiling = bounds
+        assert 0 < floor < ceiling
+        assert small_threshold(amounts(*[1] * 12), code) == floor
+    assert threshold_bounds("COP") == (10_000, 40_000)
 
 
 def test_a_currency_without_a_band_or_too_few_purchases_has_no_threshold() -> None:

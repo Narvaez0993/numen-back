@@ -1,37 +1,106 @@
 """Currency metadata shared by every module that stores money.
 
 Amounts are **integers in the currency's minor unit** (USD cents, COP pesos) —
-never floats. This module is the single place that knows the exponent per
-currency: supporting a new one is one entry here (and its twin in the client's
-`MINOR_UNIT_EXPONENT` table).
+never floats. This module is the single place that knows each currency's exponent
+and how it is written: supporting a new one is one row in `_CURRENCIES` (and its
+twin in the client's table — the two are a contract and must stay identical).
 """
 
 import re
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Final
 
-_MINOR_UNIT_EXPONENTS: Final[dict[str, int]] = {
-    "COP": 0,
-    "USD": 2,
-    "EUR": 2,
-    "MXN": 2,
+NBSP: Final[str] = "\u00a0"
+
+
+@dataclass(frozen=True)
+class CurrencySpec:
+    """How one currency is stored and written.
+
+    Separators and the symbol's place belong to the CURRENCY, never to the app's
+    language or the device: a Colombian reading in English still sees `$1.234`.
+    """
+
+    exponent: int
+    """Digits after the decimal point (ISO 4217 minor unit)."""
+    symbol: str
+    thousands: str
+    decimal: str
+    symbol_after: bool = False
+    gap: str = ""
+    """What sits between the symbol and the digits ("S/ 12", "12\u00a0€")."""
+    per_usd: int = 1
+    """Roughly how many major units one US dollar is. ONLY for sizing default and
+    suggested amounts (`scale_cop_constant`) — never for converting money."""
+
+
+_DOT_COMMA: Final[tuple[str, str]] = (".", ",")
+_COMMA_DOT: Final[tuple[str, str]] = (",", ".")
+
+
+def _spec(
+    exponent: int,
+    symbol: str,
+    separators: tuple[str, str],
+    per_usd: int,
+    *,
+    symbol_after: bool = False,
+    gap: str = "",
+) -> CurrencySpec:
+    thousands, decimal = separators
+    return CurrencySpec(
+        exponent=exponent,
+        symbol=symbol,
+        thousands=thousands,
+        decimal=decimal,
+        symbol_after=symbol_after,
+        gap=gap,
+        per_usd=per_usd,
+    )
+
+
+_CURRENCIES: Final[dict[str, CurrencySpec]] = {
+    "COP": _spec(0, "$", _DOT_COMMA, 4000),
+    "USD": _spec(2, "$", _COMMA_DOT, 1),
+    "EUR": _spec(2, "€", _DOT_COMMA, 1, symbol_after=True, gap=NBSP),
+    "MXN": _spec(2, "$", _COMMA_DOT, 20),
+    "CLP": _spec(0, "$", _DOT_COMMA, 950),
+    "ARS": _spec(2, "$", _DOT_COMMA, 1000),
+    "PEN": _spec(2, "S/", _COMMA_DOT, 4, gap=" "),
+    "BRL": _spec(2, "R$", _DOT_COMMA, 5, gap=" "),
+    "UYU": _spec(2, "$", _DOT_COMMA, 40),
+    "BOB": _spec(2, "Bs", _DOT_COMMA, 7, gap=" "),
+    "PYG": _spec(0, "₲", _DOT_COMMA, 7500, gap=" "),
+    "CRC": _spec(2, "₡", _DOT_COMMA, 500),
+    "GTQ": _spec(2, "Q", _COMMA_DOT, 8),
+    "DOP": _spec(2, "RD$", _COMMA_DOT, 60),
+    "GBP": _spec(2, "£", _COMMA_DOT, 1),
+    "CAD": _spec(2, "$", _COMMA_DOT, 1),
 }
 
-SUPPORTED_CURRENCIES: Final[tuple[str, ...]] = tuple(_MINOR_UNIT_EXPONENTS)
+SUPPORTED_CURRENCIES: Final[tuple[str, ...]] = tuple(_CURRENCIES)
 
 DEFAULT_CURRENCY: Final[str] = "USD"
 
+SIZING_BASE_CURRENCY: Final[str] = "COP"
+"""The currency the product's peso-sized constants were thought in."""
+
 
 def is_supported_currency(code: str) -> bool:
-    return code in _MINOR_UNIT_EXPONENTS
+    return code in _CURRENCIES
+
+
+def currency_spec(code: str) -> CurrencySpec:
+    try:
+        return _CURRENCIES[code]
+    except KeyError as exc:
+        raise ValueError(f"Unsupported currency: {code}") from exc
 
 
 def minor_unit_exponent(code: str) -> int:
     """Digits after the decimal point for `code` (ISO 4217 minor unit)."""
-    try:
-        return _MINOR_UNIT_EXPONENTS[code]
-    except KeyError as exc:
-        raise ValueError(f"Unsupported currency: {code}") from exc
+    return currency_spec(code).exponent
 
 
 def to_minor_units(major: Decimal | str, code: str) -> int:
@@ -152,15 +221,57 @@ def rescale_fractional_minor_units(amount: float, from_code: str, to_code: str) 
     return float(Decimal(str(amount)).scaleb(shift))
 
 
-def format_money(amount: int, currency: str, lang: str) -> str:
-    """`$653.700` in Spanish, `$653,700` in English; cents only when there are any."""
-    exponent = _MINOR_UNIT_EXPONENTS.get(currency, 0)
-    value = Decimal(abs(amount)).scaleb(-exponent)
-    whole = int(value)
-    cents = int((value - whole).scaleb(exponent)) if exponent else 0
-    thousands, decimal_mark = (".", ",") if lang == "es" else (",", ".")
-    digits = f"{whole:,}".replace(",", thousands)
-    fraction = f"{decimal_mark}{cents:0{exponent}d}" if cents else ""
-    symbol = "€" if currency == "EUR" else "$"
+def format_money(amount: int, currency: str) -> str:
+    """A stored amount the way its currency is written: `$653.700` (COP),
+    `$15.99` (USD), `12.345,50\u00a0€` (EUR), `S/ 1,234.50` (PEN).
+
+    Separators and symbol placement follow the currency, not the reader's language.
+    Decimals show only when there are any. The sign goes before the symbol.
+    A code outside the table is written plainly behind its own code.
+    """
+    spec = _CURRENCIES.get(currency) or CurrencySpec(
+        exponent=0, symbol=currency, thousands=",", decimal=".", gap=" "
+    )
+    whole, cents = divmod(abs(amount), 10**spec.exponent)
+    digits = f"{whole:,}".replace(",", spec.thousands)
+    if cents:
+        digits = f"{digits}{spec.decimal}{cents:0{spec.exponent}d}"
     sign = "-" if amount < 0 else ""
-    return f"{sign}{symbol}{digits}{fraction}"
+    if spec.symbol_after:
+        return f"{sign}{digits}{spec.gap}{spec.symbol}"
+    return f"{sign}{spec.symbol}{spec.gap}{digits}"
+
+
+def _nice_number(value: Decimal) -> Decimal:
+    """The nearest 1, 2 or 5 times a power of ten — nearest by ratio, so 2.5 is 2
+    and 3.5 is 5. Ties in the squares below cannot happen (2, 10 and 50 are not
+    perfect squares)."""
+    power = value.adjusted()
+    mantissa = value.scaleb(-power)
+    squared = mantissa * mantissa
+    if squared < 2:
+        step = Decimal(1)
+    elif squared < 10:
+        step = Decimal(2)
+    elif squared < 50:
+        step = Decimal(5)
+    else:
+        step = Decimal(10)
+    return step.scaleb(power)
+
+
+def scale_cop_constant(amount_cop: int, currency: str) -> int:
+    """A constant thought in Colombian pesos ("small is up to $40.000"), sized for
+    another currency and returned in THAT currency's minor units.
+
+    `amount_cop / 4000 * per_usd(currency)` in major units, rounded to a nice number
+    (1/2/5 x 10^n), then to minor units. For COP it is the identity, exactly. This
+    sizes defaults and suggestions only — it is never a conversion of someone's money.
+    """
+    spec = currency_spec(currency)
+    if currency == SIZING_BASE_CURRENCY or amount_cop <= 0:
+        return amount_cop
+    base = _CURRENCIES[SIZING_BASE_CURRENCY]
+    major = Decimal(amount_cop) * spec.per_usd / base.per_usd
+    minor = _nice_number(major).scaleb(spec.exponent).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+    return max(int(minor), 1)

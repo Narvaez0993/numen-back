@@ -38,6 +38,7 @@ from src.modules.assistant.application.services.story_io import read_expenses, t
 from src.modules.assistant.domain.entities.agent_output import MONTHLY_SUMMARY, AgentOutput
 from src.modules.assistant.domain.periods import month_bounds, shift_month
 from src.shared.application.ports.clock import Clock
+from src.shared.domain.timezones import local_today
 
 PREVIOUS_MONTHS = 3
 """The months a category's (and the month's) average is measured over."""
@@ -93,7 +94,7 @@ class ComposeMonthlySummaryUseCase:
         # The month under review closed on `last` — snapshot budgets AS OF that
         # day, not the job's date, or we'd read the wrong month's caps.
         budgets = await self.budgets_reader.snapshot(user.user_id, user.currency, last)
-        today = self.clock.now().date().isoformat()
+        today = local_today(self.clock.now(), user.timezone).isoformat()
         goals = await self.goals_reader.snapshot(user.user_id, user.currency, today)
         accounts = (
             await self.accounts_reader.overview(user.user_id, user.currency)

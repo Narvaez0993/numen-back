@@ -16,6 +16,8 @@ class UserView:
     language: str
     currency: str
     objective: str | None
+    timezone: str
+    """IANA zone their calendar runs on — which month or week just closed for them."""
 
 
 class UsersReader(Protocol):

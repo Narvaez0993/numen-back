@@ -1,7 +1,9 @@
 """The weekly review's Monday sweep, as an inbound adapter driven by the clock.
 
-Runs Mondays at 07:00 UTC over the ISO week that just closed. Idempotent by
-the same unique index the Corte uses, so `run_at_startup` backfills safely.
+`run_weekly_reviews` runs every hour and composes only for the people whose Monday
+just started where they are (2:00 a.m.); `run_weekly_reviews_catch_up` runs at
+worker start and once a day for anyone whose week already closed and still has no
+review. Idempotent by the same unique index the Corte uses.
 """
 
 import logging
@@ -17,4 +19,13 @@ async def run_weekly_reviews(ctx: dict[str, Any]) -> dict[str, int]:
     counts: dict[str, int] = await container.run_weekly_reviews_use_case.execute()
 
     logger.info("weekly_reviews_run", extra=counts)
+    return counts
+
+
+async def run_weekly_reviews_catch_up(ctx: dict[str, Any]) -> dict[str, int]:
+    container = ctx["container"]
+
+    counts: dict[str, int] = await container.run_weekly_reviews_use_case.execute(catch_up=True)
+
+    logger.info("weekly_reviews_catch_up_run", extra=counts)
     return counts

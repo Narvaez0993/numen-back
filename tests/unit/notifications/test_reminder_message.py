@@ -23,9 +23,9 @@ def item(
         (1, "es", "Mañana se paga Netflix", "$89.900"),
         (3, "es", "En 3 días se paga Netflix", "$89.900"),
         (7, "es", "En una semana se paga Netflix", "$89.900"),
-        (1, "en", "Netflix is due tomorrow", "$89,900"),
-        (3, "en", "Netflix is due in 3 days", "$89,900"),
-        (7, "en", "Netflix is due in a week", "$89,900"),
+        (1, "en", "Netflix is due tomorrow", "$89.900"),
+        (3, "en", "Netflix is due in 3 days", "$89.900"),
+        (7, "en", "Netflix is due in a week", "$89.900"),
     ],
 )
 def test_one_payment_ahead_names_it_and_says_when(
@@ -51,7 +51,7 @@ def test_one_payment_due_today_asks_about_a_charge_and_nudges_about_a_loan(
     message = compose_reminder([item(days_ahead=0, kind=kind)], language)
 
     assert message.title == title
-    assert message.body == ("$89.900" if language == "es" else "$89,900")
+    assert message.body == "$89.900"
 
 
 def test_an_amount_of_zero_is_left_out() -> None:
@@ -75,15 +75,15 @@ def test_several_payments_are_one_message_with_a_line_each() -> None:
         "Spotify · hoy · $16.900",
         "Netflix · mañana · $89.900",
         "Hipoteca · en 3 días · $1.720.720",
-        "Dominio · en una semana · $49,99",
+        "Dominio · en una semana · $49.99",
     ]
 
     english = compose_reminder(items, "en")
     assert english.title == "You have 4 payments coming up"
     assert english.body.split("\n") == [
-        "Spotify · today · $16,900",
-        "Netflix · tomorrow · $89,900",
-        "Hipoteca · in 3 days · $1,720,720",
+        "Spotify · today · $16.900",
+        "Netflix · tomorrow · $89.900",
+        "Hipoteca · in 3 days · $1.720.720",
         "Dominio · in a week · $49.99",
     ]
 

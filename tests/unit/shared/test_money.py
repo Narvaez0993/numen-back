@@ -48,4 +48,4 @@ def test_nan_is_rejected() -> None:
 
 def test_unsupported_currency_is_rejected() -> None:
     with pytest.raises(ValueError, match="Unsupported currency"):
-        to_minor_units("10", "GBP")
+        to_minor_units("10", "JPY")

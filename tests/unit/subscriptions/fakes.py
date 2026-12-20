@@ -28,6 +28,19 @@ ACCOUNT = SourceRef(type="account", id="nequi")
 CARD = SourceRef(type="credit_card", id="visa")
 
 
+class FakeTimezoneReader:
+    """Everyone lives in `default` unless a test places them somewhere else."""
+
+    def __init__(self, default: str = "UTC", by_user: dict[UUID, str] | None = None) -> None:
+        self.default = default
+        self.by_user = by_user or {}
+        self.asked: list[UUID] = []
+
+    async def timezone_of(self, user_id: UUID) -> str:
+        self.asked.append(user_id)
+        return self.by_user.get(user_id, self.default)
+
+
 class FixedClock:
     def __init__(self, now: datetime = FIXED_NOW) -> None:
         self._now = now

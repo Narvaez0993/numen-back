@@ -105,7 +105,7 @@ async def get_snapshot(
         DebtsSnapshotInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
         )
     )
     return DebtsSnapshotResponse(**output.model_dump())
@@ -124,7 +124,7 @@ async def create_debt(
         CreateDebtInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             direction=body.direction,
             counterparty_id=body.counterparty_id,
             counterparty_name=body.counterparty_name,
@@ -150,7 +150,7 @@ async def create_shared_event(
         CreateSharedEventInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             direction=body.direction,
             name=body.name,
             total=body.total,
@@ -183,7 +183,7 @@ async def update_debt(
         UpdateDebtInputDTO(
             user_id=caller.user_id,
             debt_id=debt_id,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             amount=body.amount,
             due_on=body.due_on,
             clear_due_on="due_on" in fields and body.due_on is None,
@@ -217,7 +217,7 @@ async def add_payment(
         AddPaymentInputDTO(
             user_id=caller.user_id,
             debt_id=debt_id,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             amount=body.amount,
             account_id=body.account_id,
             note=body.note,
@@ -241,7 +241,7 @@ async def remove_payment(
             user_id=caller.user_id,
             debt_id=debt_id,
             payment_id=payment_id,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
         )
     )
     return DebtResponse(**output.model_dump())
@@ -260,7 +260,9 @@ async def write_off_debt(
     input is the decision, and how much it costs is the ledger's to work out.
     """
     output = await use_case.execute(
-        WriteOffDebtInputDTO(user_id=caller.user_id, debt_id=debt_id, today=resolve_today(today))
+        WriteOffDebtInputDTO(
+            user_id=caller.user_id, debt_id=debt_id, today=resolve_today(today, caller.timezone)
+        )
     )
     return DebtResponse(**output.model_dump())
 
@@ -274,6 +276,8 @@ async def reopen_debt(
 ) -> DebtResponse:
     """They paid after all: the claim comes back and the loss expense is deleted."""
     output = await use_case.execute(
-        ReopenDebtInputDTO(user_id=caller.user_id, debt_id=debt_id, today=resolve_today(today))
+        ReopenDebtInputDTO(
+            user_id=caller.user_id, debt_id=debt_id, today=resolve_today(today, caller.timezone)
+        )
     )
     return DebtResponse(**output.model_dump())

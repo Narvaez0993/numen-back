@@ -179,7 +179,7 @@ async def send_chat_message(
             tier=caller.tier,
             language=caller.language,
             objective=caller.objective,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             text=body.text,
             client_message_id=body.client_message_id,
         )
@@ -201,7 +201,7 @@ async def parse_capture(
             tier=caller.tier,
             language=caller.language,
             objective=caller.objective,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             text=body.text,
             source=body.source,
         )
@@ -272,7 +272,7 @@ async def confirm_debt_draft(
         ConfirmDebtDraftInputDTO(
             user_id=caller.user_id,
             draft_id=draft_id,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             target_debt_id=body.target_debt_id,
             direction=body.direction,
             counterparty_id=body.counterparty_id,
@@ -306,7 +306,11 @@ async def get_feed(
     use_case: GetAssistantFeedUseCase = Depends(_depends_feed),
 ) -> FeedResponse:
     output = await use_case.execute(
-        FeedInputDTO(user_id=caller.user_id, currency=caller.currency, today=resolve_today(today))
+        FeedInputDTO(
+            user_id=caller.user_id,
+            currency=caller.currency,
+            today=resolve_today(today, caller.timezone),
+        )
     )
     return FeedResponse(**output.model_dump())
 
@@ -381,7 +385,7 @@ async def apply_play(
             user_id=caller.user_id,
             tier=caller.tier,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             output_id=output_id,
             play_id=play_id,
             account_id=body.account_id,
@@ -396,6 +400,8 @@ async def get_usage(
     use_case: GetUsageUseCase = Depends(_depends_usage),
 ) -> UsageResponse:
     output = await use_case.execute(
-        UsageInputDTO(user_id=caller.user_id, tier=caller.tier, today=resolve_today(today))
+        UsageInputDTO(
+            user_id=caller.user_id, tier=caller.tier, today=resolve_today(today, caller.timezone)
+        )
     )
     return UsageResponse(**output.model_dump())

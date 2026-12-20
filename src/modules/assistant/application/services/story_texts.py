@@ -903,8 +903,9 @@ def capitalize(text: str) -> str:
 
 
 def money(amount: int, currency: str, lang: str) -> str:
-    """`$653.700` in Spanish, `$653,700` in English; cents only when there are any."""
-    return format_money(amount, currency, lang)
+    """`$653.700` for pesos, `$15.99` for dollars: the currency decides how it is
+    written, so `lang` no longer changes anything (kept for the call sites)."""
+    return format_money(amount, currency)
 
 
 def percent(fraction: float, lang: str) -> str:

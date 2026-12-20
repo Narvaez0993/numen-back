@@ -76,7 +76,7 @@ async def get_snapshot(
         GoalsSnapshotInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
         )
     )
     return GoalsSnapshotResponse(**output.model_dump())
@@ -95,7 +95,7 @@ async def create_goal(
             user_id=caller.user_id,
             tier=caller.tier,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             name=body.name,
             target=body.target,
             target_date=body.target_date,
@@ -119,7 +119,7 @@ async def update_goal(
             user_id=caller.user_id,
             tier=caller.tier,
             goal_id=goal_id,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             name=body.name,
             target=body.target,
             target_date=body.target_date,
@@ -155,7 +155,7 @@ async def contribute(
         MoveFundsInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             goal_id=goal_id,
             account_id=body.account_id,
             amount=body.amount,
@@ -178,7 +178,7 @@ async def withdraw(
         MoveFundsInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             goal_id=goal_id,
             account_id=body.account_id,
             amount=body.amount,

@@ -153,7 +153,7 @@ def test_dropping_decimals_rounds_half_up(cents: int, pesos: int) -> None:
 
 def test_an_unknown_currency_is_refused() -> None:
     with pytest.raises(ValueError, match="Unsupported currency"):
-        rescale_minor_units(100, "USD", "GBP")
+        rescale_minor_units(100, "USD", "JPY")
 
 
 def test_fractional_amounts_move_without_rounding() -> None:

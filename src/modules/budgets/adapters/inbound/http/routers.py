@@ -61,7 +61,7 @@ async def get_snapshot(
         BudgetsSnapshotInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
         )
     )
     return BudgetsSnapshotResponse(**output.model_dump())
@@ -81,7 +81,7 @@ async def create_budget(
         CreateBudgetInputDTO(
             user_id=caller.user_id,
             tier=caller.tier,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             scope=body.scope,
             category_id=body.category_id,
             pocket_id=body.pocket_id,
@@ -105,7 +105,7 @@ async def update_budget(
     output = await use_case.execute(
         UpdateBudgetInputDTO(
             user_id=caller.user_id,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             budget_id=budget_id,
             target=body.target,
         )

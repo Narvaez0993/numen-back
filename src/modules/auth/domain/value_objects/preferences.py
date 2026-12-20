@@ -3,6 +3,7 @@ from typing import ClassVar, Literal, cast, get_args
 
 from src.shared.domain.errors import ValidationError
 from src.shared.domain.money import DEFAULT_CURRENCY, is_supported_currency
+from src.shared.domain.timezones import DEFAULT_TIMEZONE, is_valid_timezone
 
 Language = Literal["es", "en"]
 Theme = Literal["light", "dark", "system"]
@@ -27,12 +28,22 @@ class UserPreferences:
     spending pace) and it is what the agent anchors its advice to. It lives here
     rather than on the device because a preference that vanishes on reinstall cannot
     anchor anything. `None` means they skipped the question.
+
+    `timezone` is the IANA zone the user's app last reported. `None` means it never
+    did (an account older than the field, or an old client): everything that needs
+    a zone then reads `effective_timezone`, and the payment reminder keeps trusting
+    the phone's UTC offset as it always has.
     """
 
     language: Language
     currency: str
     theme: Theme
     objective: Objective | None = None
+    timezone: str | None = None
+
+    @property
+    def effective_timezone(self) -> str:
+        return self.timezone or DEFAULT_TIMEZONE
 
     @classmethod
     def default(cls, *, language: str = "es", currency: str | None = None) -> "UserPreferences":
@@ -53,7 +64,12 @@ class UserPreferences:
 
     @classmethod
     def create(
-        cls, language: str, currency: str, theme: str, objective: str | None = None
+        cls,
+        language: str,
+        currency: str,
+        theme: str,
+        objective: str | None = None,
+        timezone: str | None = None,
     ) -> "UserPreferences":
         if language not in ALLOWED_LANGUAGES:
             raise InvalidPreferencesError(f"Unsupported language: {language}")
@@ -64,11 +80,14 @@ class UserPreferences:
             raise InvalidPreferencesError(f"Unsupported currency: {currency}")
         if objective is not None and objective not in ALLOWED_OBJECTIVES:
             raise InvalidPreferencesError(f"Unsupported objective: {objective}")
+        if timezone is not None and not is_valid_timezone(timezone):
+            raise InvalidPreferencesError(f"Unknown time zone: {timezone}")
         return cls(
             language=cast(Language, language),
             currency=normalized_currency,
             theme=cast(Theme, theme),
             objective=cast(Objective, objective) if objective is not None else None,
+            timezone=timezone,
         )
 
     def patched(
@@ -78,6 +97,7 @@ class UserPreferences:
         currency: str | None = None,
         theme: str | None = None,
         objective: str | None = None,
+        timezone: str | None = None,
     ) -> "UserPreferences":
         """Partial update: absent fields keep their current value."""
         return UserPreferences.create(
@@ -85,4 +105,5 @@ class UserPreferences:
             currency=currency if currency is not None else self.currency,
             theme=theme if theme is not None else self.theme,
             objective=objective if objective is not None else self.objective,
+            timezone=timezone if timezone is not None else self.timezone,
         )

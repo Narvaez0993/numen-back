@@ -17,6 +17,8 @@ class UserPreferencesDocument(BaseModel):
     currency: str = DEFAULT_CURRENCY
     theme: str = "system"
     objective: str | None = None
+    timezone: str | None = None
+    """IANA zone the app last reported; `None` until it does (read as Bogotá)."""
 
 
 class UserDocument(Document):

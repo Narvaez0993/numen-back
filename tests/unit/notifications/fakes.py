@@ -59,8 +59,16 @@ class FakeSettingsRepository:
 
 
 class FakeRecipientReader:
-    def __init__(self, language: str = "es", currency: str = "COP", known: bool = True) -> None:
-        self.recipient = Recipient(language=language, currency=currency) if known else None
+    def __init__(
+        self,
+        language: str = "es",
+        currency: str = "COP",
+        known: bool = True,
+        timezone: str | None = None,
+    ) -> None:
+        self.recipient = (
+            Recipient(language=language, currency=currency, timezone=timezone) if known else None
+        )
 
     async def find(self, user_id: UUID) -> Recipient | None:
         return self.recipient

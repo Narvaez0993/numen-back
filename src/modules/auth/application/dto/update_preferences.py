@@ -13,3 +13,6 @@ class UpdatePreferencesInputDTO(BaseModel):
     objective: str | None = None
     """What the user is here for: `gastos` | `ahorrar` | `deudas`. Decides which
     figure Home leads with."""
+    timezone: str | None = None
+    """IANA zone of the device ("America/Bogota"). The app sends it on its own when
+    it differs from the stored one."""

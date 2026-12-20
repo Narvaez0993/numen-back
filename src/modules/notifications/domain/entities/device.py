@@ -18,8 +18,9 @@ class Device:
 
     The token is the identity: it belongs to whoever registered it last, so a phone
     that changes hands (or accounts) stops receiving the previous person's reminders.
-    `utc_offset_minutes` is how the server knows what time it is for that person
-    without storing a time zone: the app sends it again whenever it registers.
+    `utc_offset_minutes` is the fallback for what time it is for that person when
+    their account carries no time zone yet: the app sends it again whenever it
+    registers.
     """
 
     token: str

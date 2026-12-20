@@ -16,9 +16,11 @@ from src.core.documents import ALL_DOCUMENTS
 from src.core.error_reporting import init_error_reporting
 from src.modules.assistant.adapters.inbound.jobs.run_monthly_summaries import (
     run_monthly_summaries,
+    run_monthly_summaries_catch_up,
 )
 from src.modules.assistant.adapters.inbound.jobs.run_weekly_reviews import (
     run_weekly_reviews,
+    run_weekly_reviews_catch_up,
 )
 from src.modules.notifications.adapters.inbound.jobs.run_payment_reminders import (
     run_payment_reminders,
@@ -60,7 +62,9 @@ class WorkerSettings:
         run_subscription_charges,
         run_payment_reminders,
         run_monthly_summaries,
+        run_monthly_summaries_catch_up,
         run_weekly_reviews,
+        run_weekly_reviews_catch_up,
     ]
     cron_jobs: ClassVar[list[Any]] = [
         # Hourly: the confirmation window is measured in hours, so this is as
@@ -71,23 +75,27 @@ class WorkerSettings:
         # at startup: a restart mid-hour has nothing to catch up on, and the next
         # top of the hour is never far.
         cron(run_payment_reminders, minute=0),
-        # The 1st at 06:00 UTC: last month just closed everywhere that matters.
-        # `run_at_startup` doubles as the backfill after a deploy or an outage —
-        # safe because generation is idempotent (unique index + skip).
+        # Hourly: each person's month closes at a different instant. The sweep only
+        # composes for those at 1:00 a.m. of their own 1st (06:00 UTC for Bogotá,
+        # exactly when this used to run for everyone). Not at startup: a restart on
+        # the 1st would be fine, but the catch-up below is what a restart needs.
+        cron(run_monthly_summaries, minute=0, timeout=1800),
+        # Hourly too: Monday 2:00 a.m. where each person is (07:00 UTC for Bogotá).
+        cron(run_weekly_reviews, minute=0, timeout=1800),
+        # The backfill after a deploy or an outage, and a daily safety net: anyone
+        # whose month/week already closed and has no output yet. Safe to repeat —
+        # generation is idempotent (unique index per user/kind/period + skip).
         cron(
-            run_monthly_summaries,
-            day=1,
-            hour=6,
-            minute=0,
+            run_monthly_summaries_catch_up,
+            hour=12,
+            minute=30,
             timeout=1800,
             run_at_startup=True,
         ),
-        # Mondays 07:00 UTC: the ISO week just closed everywhere that matters.
         cron(
-            run_weekly_reviews,
-            weekday="mon",
-            hour=7,
-            minute=0,
+            run_weekly_reviews_catch_up,
+            hour=12,
+            minute=40,
             timeout=1800,
             run_at_startup=True,
         ),

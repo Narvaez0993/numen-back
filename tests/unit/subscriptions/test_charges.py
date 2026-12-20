@@ -6,7 +6,7 @@ charges the same day twice, it can be skipped, and a paused or deleted subscript
 stops it.
 """
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -38,6 +38,7 @@ from .fakes import (
     FakeChargeRepository,
     FakeExpenseRecorder,
     FakeSubscriptionRepository,
+    FakeTimezoneReader,
     FixedClock,
     ImmediateUnitOfWork,
     charge,
@@ -48,7 +49,7 @@ YESTERDAY = "2026-07-25"
 A_WEEK_BEFORE = "2026-07-18"
 
 
-def wire(*, subscriptions=None, charges=None, now=FIXED_NOW):
+def wire(*, subscriptions=None, charges=None, now=FIXED_NOW, zones=None):
     subs_repo = FakeSubscriptionRepository(subscriptions or [])
     charge_repo = FakeChargeRepository(charges or [])
     recorder = FakeExpenseRecorder()
@@ -64,8 +65,12 @@ def wire(*, subscriptions=None, charges=None, now=FIXED_NOW):
         "subs_repo": subs_repo,
         "charge_repo": charge_repo,
         "recorder": recorder,
+        "zones": zones or FakeTimezoneReader(),
         "open": OpenDueChargesUseCase(
-            subscription_repository=subs_repo, charge_repository=charge_repo, clock=clock
+            subscription_repository=subs_repo,
+            charge_repository=charge_repo,
+            clock=clock,
+            timezone_reader=zones or FakeTimezoneReader(),
         ),
         "settle": SettleUnconfirmedChargesUseCase(
             charge_repository=charge_repo, settlement=settlement, clock=clock
@@ -89,6 +94,72 @@ async def test_a_charge_due_today_opens_as_pending() -> None:
     opened = app["charge_repo"].charges[0]
     assert (opened.status, opened.due_on, opened.amount) == ("pending", TODAY, sub.amount)
     assert app["recorder"].recorded == []  # nothing charged yet: it asks first
+
+
+@pytest.mark.asyncio
+async def test_a_charge_opens_when_its_day_starts_where_the_owner_lives() -> None:
+    """03:00 UTC on the 27th is still the 26th in Bogotá and Honolulu, and already
+    the 27th in Madrid: the same run opens the charge for one of them only."""
+    bogota, madrid, honolulu = uuid4(), uuid4(), uuid4()
+    born = FIXED_NOW - timedelta(days=30)
+    subs = [
+        subscription(user_id=who, first_charge_on="2026-07-27", created_at=born)
+        for who in (bogota, madrid, honolulu)
+    ]
+    zones = FakeTimezoneReader(
+        by_user={
+            bogota: "America/Bogota",
+            madrid: "Europe/Madrid",
+            honolulu: "Pacific/Honolulu",
+        }
+    )
+    night = datetime(2026, 7, 27, 3, 0, tzinfo=UTC)
+    app = wire(subscriptions=subs, now=night, zones=zones)
+
+    assert await app["open"].execute() == 1
+    assert [c.user_id for c in app["charge_repo"].charges] == [madrid]
+
+    # By 11:00 UTC it is the 27th in Bogotá (06:00) and Honolulu (01:00) too.
+    app = wire(
+        subscriptions=subs,
+        charges=app["charge_repo"].charges,
+        now=datetime(2026, 7, 27, 11, 0, tzinfo=UTC),
+        zones=zones,
+    )
+    assert await app["open"].execute() == 2
+
+
+@pytest.mark.asyncio
+async def test_the_zone_is_read_once_per_person_not_per_subscription() -> None:
+    owner = uuid4()
+    born = FIXED_NOW - timedelta(days=30)
+    subs = [
+        subscription(user_id=owner, name=name, first_charge_on=TODAY, created_at=born)
+        for name in ("Netflix", "Spotify", "Gym")
+    ]
+    zones = FakeTimezoneReader()
+    app = wire(subscriptions=subs, zones=zones)
+
+    assert await app["open"].execute() == 3
+    assert zones.asked == [owner]
+
+
+@pytest.mark.asyncio
+async def test_created_tonight_and_due_today_still_opens_west_of_utc() -> None:
+    """20:00 on the 26th in Bogotá is already the 27th in UTC. Measured on the
+    owner's calendar the subscription was created the 26th, so a charge due the
+    26th does not predate it."""
+    owner = uuid4()
+    created = datetime(2026, 7, 27, 1, 0, tzinfo=UTC)
+    sub = subscription(user_id=owner, first_charge_on=TODAY, created_at=created)
+    app = wire(
+        subscriptions=[sub],
+        now=created + timedelta(minutes=5),
+        zones=FakeTimezoneReader(default="America/Bogota"),
+    )
+
+    assert await app["open"].execute() == 1
+    assert app["charge_repo"].charges[0].due_on == TODAY
 
 
 @pytest.mark.asyncio

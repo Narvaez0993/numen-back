@@ -28,7 +28,7 @@ async def home_overview(
         HomeOverviewInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             objective=caller.objective,
         )
     )

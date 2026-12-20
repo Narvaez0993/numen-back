@@ -455,6 +455,9 @@ from src.modules.overview.application.ports.upcoming_charges_reader import (
 from src.modules.overview.application.use_cases.get_home_overview import (
     GetHomeOverviewUseCase,
 )
+from src.modules.subscriptions.adapters.outbound.auth.auth_timezone_reader import (
+    AuthTimezoneReader,
+)
 from src.modules.subscriptions.adapters.outbound.catalog.categories_category_reader import (
     CategoriesCategoryReader,
 )
@@ -1401,6 +1404,7 @@ def build_container(settings: Settings | None = None) -> Container:
             subscription_repository=subscription_repository,
             charge_repository=charge_repository,
             clock=clock,
+            timezone_reader=AuthTimezoneReader(auth_repository=auth_repository),
         ),
         settle_unconfirmed_charges_use_case=SettleUnconfirmedChargesUseCase(
             charge_repository=charge_repository,

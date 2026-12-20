@@ -237,7 +237,7 @@ class SendChatMessageUseCase:
         registrations_used: int,
         registrations_limit: int,
     ) -> _LoopOutcome:
-        system = prompt_builder.system_for(input_dto.language)
+        system = prompt_builder.system_for(input_dto.language, input_dto.currency)
         specs = self.tool_registry.specs()
         staged: list[MovementDraft] = []
         staged_debts: list[DebtDraft] = []

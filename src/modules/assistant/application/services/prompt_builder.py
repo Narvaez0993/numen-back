@@ -1,7 +1,10 @@
 """What the agent is told — the static identity and the per-request context.
 
-The system prompt is 100% static per language on purpose: it is the cacheable
-prefix every user and every loop iteration shares. Everything volatile (today,
+The system prompt is static per language and per "money talk" on purpose: it is the
+cacheable prefix every user and every loop iteration shares. There are exactly two
+money talks — Colombian pesos, with their slang ("lucas", "25 mil"), and everyone
+else, with neutral examples — so a euro user is never taught peso idioms and the
+cache still has a handful of prefixes, not one per user. Everything volatile (today,
 currency, objective, quota state, the account/category catalog) rides in the
 LAST user message, after the history, where it invalidates nothing.
 
@@ -16,7 +19,7 @@ from src.modules.assistant.application.ports.accounts_reader import AccountsView
 from src.modules.assistant.application.ports.categories_reader import CategoryView
 from src.shared.domain.money import minor_unit_exponent
 
-_SYSTEM_ES: Final[str] = """\
+_SYSTEM_ES_TEMPLATE: Final[str] = """\
 Eres el agente financiero personal de Deshka. El usuario registra su plata en la app \
 (gastos, ingresos, transferencias, suscripciones, presupuestos, deudas y metas de ahorro) \
 y tú le ayudas a entenderla y a registrarla conversando.
@@ -30,19 +33,19 @@ el dato, consulta la herramienta; si no existe, dilo.
 ni productos financieros. Optimizas la plata que se ve en la app.
 
 CÓMO TRABAJAS:
-- Para REGISTRAR lo que el usuario cuenta ("pagué 25 mil de almuerzo"), usa stage_movement_draft. \
+- Para REGISTRAR lo que el usuario cuenta ("{register}"), usa stage_movement_draft. \
 Eso crea un BORRADOR que el usuario confirma en una card — nunca digas que ya quedó guardado. \
 Referencia el draft_id en un bloque draft de tu respuesta final.
 - Si el usuario NO dijo de dónde salió la plata, OMITE source_id. No lo adivines, ni siquiera \
 cuando una cuenta parezca la más probable: la card se la pregunta. Adivinar mal es peor que \
 preguntar.
-- Si lo que cuenta es plata PRESTADA entre él y una persona ("le presté 50 mil a Andrés", \
-"mi amigo me debe 5.000", "le quedé debiendo a mi mamá"), usa stage_debt_draft, NO \
+- Si lo que cuenta es plata PRESTADA entre él y una persona ({lent}, \
+"le quedé debiendo a mi mamá"), usa stage_debt_draft, NO \
 stage_movement_draft. Prestar no es gastar: la plata se vuelve una deuda a su favor y él no \
 queda más pobre. Referencia el debt_draft_id en un bloque debt_draft. La misma regla de la \
 cuenta aplica: si no dijo de dónde salió, omite account_id.
-- Si la plata ABONA una deuda que ya existe ("Santiago me pagó 2.000", "le aboné 20 mil a \
-mi mamá", "me devolvieron la mitad"), usa stage_debt_payment_draft. NUNCA stage_debt_draft: \
+- Si la plata ABONA una deuda que ya existe ({repaid}, \
+"me devolvieron la mitad"), usa stage_debt_payment_draft. NUNCA stage_debt_draft: \
 abrir una segunda deuda a la misma persona duplica en silencio lo que debe.
 - Para RESPONDER preguntas, consulta las herramientas de lectura y arma la respuesta con bloques.
 - Para ACCIONES que viven en pantallas de la app (crear categoría, editar cuentas, ver el plan), \
@@ -62,11 +65,10 @@ BLOQUES:
 MONTOS:
 - Los datos de las herramientas vienen en la UNIDAD MENOR de la moneda del usuario.
 - En stage_movement_draft el amount va en unidad MAYOR, tal como habla el usuario \
-("25 lucas" / "25 mil" → 25000; "gasté 12.50" → 12.50).
+({spoken}).
 - Todo amount de una herramienta stage_* es un NÚMERO plano: solo dígitos, "." como único \
 separador decimal y sin separador de miles (25000, 12.5; nunca "25.000" ni "12,50").
-- En Colombia "lucas" y "mil" multiplican por mil; interpreta la jerga local con sentido común \
-y si un monto es ambiguo, pregunta antes de stagear.
+{magnitudes}
 
 ESTILO:
 - Español de tú, cercano y directo. Breve: el usuario está en un chat, no leyendo un informe.
@@ -76,7 +78,7 @@ de vuelta a sus finanzas.
 - Aún no sabes crear aportes a metas por chat (llega pronto): si lo piden, dilo y ofrece la \
 pantalla con navigate. Las deudas sí las manejas completas: abrirlas y abonarlas."""
 
-_SYSTEM_EN: Final[str] = """\
+_SYSTEM_EN_TEMPLATE: Final[str] = """\
 You are Deshka's personal finance agent. The user registers their money in the app \
 (expenses, income, transfers, subscriptions, budgets, debts and savings goals) and you \
 help them understand it and register it by talking.
@@ -124,7 +126,7 @@ AMOUNTS:
 ("twelve fifty" → 12.50; "2k" → 2000).
 - Every stage_* tool amount is a plain NUMBER: digits only, "." as the only decimal \
 separator and no thousands separators (25000, 12.5; never "25,000" or "12,50").
-- If an amount is ambiguous, ask before staging.
+{magnitudes}
 
 STYLE:
 - Warm, direct, brief: the user is in a chat, not reading a report.
@@ -134,17 +136,77 @@ back to their finances.
 - You cannot yet create goal contributions from chat (coming soon): if asked, say so and \
 offer the screen with navigate. Debts you handle end to end: opening them and paying them."""
 
-_CAPTURE_ES: Final[str] = (
+_PESO_CURRENCY: Final[str] = "COP"
+"""The one currency whose everyday money slang the agent is taught."""
+
+_ES_PESO_TALK: Final[dict[str, str]] = {
+    "register": "pagué 25 mil de almuerzo",
+    "lent": '"le presté 50 mil a Andrés", "mi amigo me debe 5.000"',
+    "repaid": '"Santiago me pagó 2.000", "le aboné 20 mil a mi mamá"',
+    "spoken": '"25 lucas" / "25 mil" → 25000; "gasté 12.50" → 12.50',
+    "magnitudes": (
+        '- En Colombia "lucas" y "mil" multiplican por mil, y un número suelto después de '
+        '"millones" son miles ("3 millones 800" → 3800000, nunca 3800); interpreta la jerga '
+        "local con sentido común y si un monto es ambiguo, pregunta antes de stagear."
+    ),
+}
+_ES_NEUTRAL_TALK: Final[dict[str, str]] = {
+    "register": "pagué 12 de almuerzo",
+    "lent": '"le presté 50 a Andrés", "mi amigo me debe 5"',
+    "repaid": '"Santiago me pagó 20", "le aboné 20 a mi mamá"',
+    "spoken": '"gasté 12.50" → 12.50; "pagué 300" → 300',
+    "magnitudes": (
+        "- Lee el monto en la moneda del usuario: el contexto trae su código y cuántos "
+        "decimales usa. Una palabra de magnitud multiplica lo que la precede, nunca se "
+        "concatena. Si un monto es ambiguo, pregunta antes de stagear."
+    ),
+}
+_EN_PESO_TALK: Final[dict[str, str]] = {
+    "magnitudes": (
+        '- The user keeps Colombian pesos: "lucas" and "mil" multiply by a thousand '
+        '("25 lucas" / "25 mil" → 25000), and a bare number after "millones" means '
+        'thousands ("3 millones 800" → 3800000, never 3800). If an amount is ambiguous, '
+        "ask before staging."
+    ),
+}
+_EN_NEUTRAL_TALK: Final[dict[str, str]] = {
+    "magnitudes": (
+        "- Read the amount in the user's currency: the context gives its code and how "
+        "many decimals it uses. A magnitude word multiplies what comes before it and is "
+        "never concatenated. If an amount is ambiguous, ask before staging."
+    ),
+}
+
+_SYSTEMS: Final[dict[tuple[str, bool], str]] = {
+    ("es", True): _SYSTEM_ES_TEMPLATE.format(**_ES_PESO_TALK),
+    ("es", False): _SYSTEM_ES_TEMPLATE.format(**_ES_NEUTRAL_TALK),
+    ("en", True): _SYSTEM_EN_TEMPLATE.format(**_EN_PESO_TALK),
+    ("en", False): _SYSTEM_EN_TEMPLATE.format(**_EN_NEUTRAL_TALK),
+}
+
+_CAPTURE_ES_TEMPLATE: Final[str] = (
     "Tarea: convierte el texto del usuario en llamadas de captura — UNA POR CADA cosa "
-    "que mencione. En un audio la gente enumera varias seguidas ('10 mil en café, 5 "
-    "mil en papitas'): van en llamadas distintas, en la misma respuesta. Elige la "
+    "que mencione. En un audio la gente enumera varias seguidas ({several}): van en "
+    "llamadas distintas, en la misma respuesta. Elige la "
     "herramienta según lo que dijo: stage_movement_draft para plata que entró o "
-    "salió, stage_debt_draft cuando PRESTA o le prestan ('le presté 50 mil a "
-    "Andrés', 'mi amigo me debe 5.000'), y stage_debt_payment_draft cuando ABONAN "
-    "una deuda que ya existe ('Santiago me pagó 2.000'). Prestar NO es gastar, y un "
+    "salió, stage_debt_draft cuando PRESTA o le prestan ({lent}), y "
+    "stage_debt_payment_draft cuando ABONAN "
+    "una deuda que ya existe ({repaid}). Prestar NO es gastar, y un "
     "abono NO es una deuda nueva. No respondas nada más. Si un dato clave es ambiguo "
     "(monto o cuenta), haz UNA pregunta corta y concreta en su lugar."
 )
+_CAPTURE_ES: Final[dict[bool, str]] = {
+    True: _CAPTURE_ES_TEMPLATE.format(
+        several="'10 mil en café, 5 mil en papitas'",
+        lent="'le presté 50 mil a Andrés', 'mi amigo me debe 5.000'",
+        repaid="'Santiago me pagó 2.000'",
+    ),
+    False: _CAPTURE_ES_TEMPLATE.format(
+        several="'10 en café, 5 en papitas'",
+        lent="'le presté 50 a Andrés', 'mi amigo me debe 5'",
+        repaid="'Santiago me pagó 20'",
+    ),
+}
 _CAPTURE_EN: Final[str] = (
     "Task: turn the user's text into capture calls — ONE PER thing they mention. "
     "People list several in a single breath ('10 on coffee, 5 on chips'): those go "
@@ -158,10 +220,13 @@ _CAPTURE_EN: Final[str] = (
 )
 
 
-def capture_instruction(language: str) -> str:
+def capture_instruction(language: str, currency: str) -> str:
     """The parse endpoint's marching orders — volatile-zone text, so the cached
-    system/tools prefix stays byte-identical with the chat's."""
-    return _CAPTURE_EN if language == "en" else _CAPTURE_ES
+    system/tools prefix stays byte-identical with the chat's. Peso examples only
+    for someone who keeps pesos."""
+    if language == "en":
+        return _CAPTURE_EN
+    return _CAPTURE_ES[currency == _PESO_CURRENCY]
 
 
 _FALLBACK_ES: Final[str] = "No logré armar bien esa respuesta. ¿Lo intentamos de nuevo?"
@@ -172,8 +237,9 @@ _REFUSAL_ES: Final[str] = (
 _REFUSAL_EN: Final[str] = "That is outside what I can do here. Happy to get back to your money."
 
 
-def system_for(language: str) -> str:
-    return _SYSTEM_EN if language == "en" else _SYSTEM_ES
+def system_for(language: str, currency: str) -> str:
+    """The static prefix for this language and money talk (see the module docstring)."""
+    return _SYSTEMS["en" if language == "en" else "es", currency == _PESO_CURRENCY]
 
 
 def dropped_text(language: str, count: int, *, quota: bool) -> str:

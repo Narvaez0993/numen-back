@@ -18,4 +18,5 @@ class AuthRecipientReader:
         return Recipient(
             language=user.preferences.language,
             currency=user.preferences.currency,
+            timezone=user.preferences.timezone,
         )

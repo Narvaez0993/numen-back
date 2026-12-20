@@ -119,7 +119,9 @@ class ParseCaptureUseCase:
                 role="user",
                 text=(
                     f"{await self._build_context(input_dto, usage_before, registrations_limit)}"
-                    f"\n\n{prompt_builder.capture_instruction(input_dto.language)}"
+                    f"\n\n{
+                        prompt_builder.capture_instruction(input_dto.language, input_dto.currency)
+                    }"
                     f"\n\n{input_dto.text}"
                 ),
             )
@@ -182,7 +184,7 @@ class ParseCaptureUseCase:
         registrations_limit: int,
         usage_before: UsageView,
     ) -> tuple[list[MovementDraft], list[DebtDraft], str | None, _Dropped | None]:
-        system = prompt_builder.system_for(input_dto.language)
+        system = prompt_builder.system_for(input_dto.language, input_dto.currency)
         specs = self.tool_registry.specs()
         context = ToolContext(
             user_id=input_dto.user_id,

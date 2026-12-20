@@ -114,6 +114,9 @@ class CorteFacts:
     "today" would answer about the wrong one."""
 
     period: str
+    currency: str
+    """The user's home currency. Required: a default here once hid a peso band
+    behind every other currency."""
     summary: PeriodSummaryView
     previous_months: tuple[PeriodSummaryView, ...]
     """The three months before, newest first (`count == 0` means not tracked)."""
@@ -136,7 +139,6 @@ class CorteFacts:
     """Subscription charges due in the month after the period."""
     language: str = ES
     user_key: str = ""
-    currency: str = "COP"
 
     @property
     def category_names(self) -> Mapping[str, str]:

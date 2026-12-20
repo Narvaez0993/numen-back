@@ -65,7 +65,7 @@ async def list_subscriptions(
         ListSubscriptionsInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
         )
     )
     return SubscriptionsOverviewResponse(**output.model_dump())
@@ -83,7 +83,7 @@ async def create_subscription(
         CreateSubscriptionInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             name=body.name,
             amount=body.amount,
             frequency=body.frequency,
@@ -112,7 +112,7 @@ async def update_subscription(
         UpdateSubscriptionInputDTO(
             user_id=caller.user_id,
             currency=caller.currency,
-            today=resolve_today(today),
+            today=resolve_today(today, caller.timezone),
             subscription_id=subscription_id,
             name=body.name,
             amount=body.amount,

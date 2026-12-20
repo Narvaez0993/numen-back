@@ -40,6 +40,7 @@ from src.modules.assistant.domain.periods import (
     previous_iso_week_label,
 )
 from src.shared.application.ports.clock import Clock
+from src.shared.domain.timezones import local_today
 
 HISTORY_WEEKS = 8
 """A normal week is the mean of the last eight that had spending."""
@@ -78,7 +79,7 @@ class ComposeWeeklyReviewUseCase:
         )
 
         # Caps and money are read as of TODAY: the week is closed, the month is not.
-        today = self.clock.now().date().isoformat()
+        today = local_today(self.clock.now(), user.timezone).isoformat()
         month_first, _ = month_bounds(today[:7])
         month_to_date = await self.movements_reader.summary(user.user_id, month_first, today)
         month_rows = await read_expenses(self.movements_reader, user.user_id, month_first, today)

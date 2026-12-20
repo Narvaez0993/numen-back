@@ -172,6 +172,7 @@ def facts(**overrides: object) -> WeeklyFacts:
     rows = week_rows()
     base: dict[str, object] = {
         "period": PERIOD,
+        "currency": "COP",
         "today": TODAY,
         "week": summary_of(rows, "2026-07-27", "2026-08-02"),
         "week_rows": tuple(rows),
@@ -430,7 +431,14 @@ def test_charges_after_this_month_do_not_eat_this_months_slack() -> None:
 
 
 def user(uid: UUID = USER_ID, tier: str = "free") -> UserView:
-    return UserView(user_id=uid, tier=tier, language="es", currency="COP", objective=None)
+    return UserView(
+        user_id=uid,
+        tier=tier,
+        language="es",
+        currency="COP",
+        objective=None,
+        timezone="America/Bogota",
+    )
 
 
 class StubBudgetsReader:

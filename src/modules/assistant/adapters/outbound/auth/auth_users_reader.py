@@ -2,6 +2,7 @@ from uuid import UUID
 
 from src.modules.assistant.application.ports.users_reader import UserView
 from src.modules.auth.adapters.outbound.persistence.documents.user_document import UserDocument
+from src.shared.domain.timezones import DEFAULT_TIMEZONE
 
 
 class AuthUsersReader:
@@ -22,6 +23,7 @@ class AuthUsersReader:
                 language=doc.preferences.language,
                 currency=doc.preferences.currency,
                 objective=doc.preferences.objective,
+                timezone=doc.preferences.timezone or DEFAULT_TIMEZONE,
             )
             for doc in docs
         )

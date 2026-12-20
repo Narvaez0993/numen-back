@@ -32,6 +32,7 @@ class UserMapper:
                 currency=doc.preferences.currency,
                 theme=cast(Theme, doc.preferences.theme),
                 objective=cast(Objective | None, doc.preferences.objective),
+                timezone=doc.preferences.timezone,
             ),
         )
 
@@ -50,5 +51,6 @@ class UserMapper:
                 currency=user.preferences.currency,
                 theme=user.preferences.theme,
                 objective=user.preferences.objective,
+                timezone=user.preferences.timezone,
             ),
         )

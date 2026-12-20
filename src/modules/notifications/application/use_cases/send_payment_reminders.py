@@ -14,6 +14,7 @@ from src.modules.notifications.domain.due_payments import MAX_LEAD_DAYS, due_ite
 from src.modules.notifications.domain.entities.notification_settings import (
     NotificationSettings,
 )
+from src.modules.notifications.domain.reminder_clock import reminder_clock
 from src.modules.notifications.domain.reminder_message import compose_reminder
 from src.shared.application.ports.clock import Clock
 
@@ -25,8 +26,10 @@ class SendPaymentRemindersUseCase:
     """Sends each person the one reminder of their day, at the hour they chose.
 
     Runs every hour for everyone, and almost always does nothing: a person is only
-    considered when it is their hour, where they are. Their clock is the server's
-    plus the offset their phone last reported, which is all "8 in the morning" needs.
+    considered when it is their hour, where they are. Their clock comes from the time
+    zone on their account, so daylight saving never moves "8 in the morning"; an
+    account that never reported a zone falls back to the UTC offset its phone last
+    sent, as it always did.
 
     One message covers every payment near them, so a day with five charges is one
     push and not five. `last_sent_on` makes a repeated run harmless. A day with
@@ -64,15 +67,15 @@ class SendPaymentRemindersUseCase:
         if not devices:
             return 0, 0
 
-        # The phone that spoke last knows best where the person is.
-        latest = max(devices, key=lambda device: device.registered_at)
-        local_now = now + timedelta(minutes=latest.utc_offset_minutes)
-        today = local_now.date()
-        if local_now.hour != settings.hour or settings.last_sent_on == today.isoformat():
-            return 0, 0
-
         recipient = await self.recipient_reader.find(settings.user_id)
         if recipient is None:
+            return 0, 0
+
+        # The phone that spoke last knows best where the person is.
+        latest = max(devices, key=lambda device: device.registered_at)
+        local = reminder_clock(now, recipient.timezone, latest.utc_offset_minutes)
+        today = local.date()
+        if local.hour != settings.hour or settings.last_sent_on == today.isoformat():
             return 0, 0
 
         items = due_items(

@@ -56,3 +56,14 @@ def test_hu01_verify_accepts_the_right_password_and_rejects_the_wrong_one() -> N
 
     assert hasher.verify(hashed, PASSWORD) is True
     assert hasher.verify(hashed, "another password") is False
+
+
+def test_the_device_currency_is_accepted_for_every_supported_code() -> None:
+    from src.shared.domain.money import SUPPORTED_CURRENCIES
+
+    assert len(SUPPORTED_CURRENCIES) == 16
+    for code in SUPPORTED_CURRENCIES:
+        assert UserPreferences.default(currency=code.lower()).currency == code
+    for code in ("CLP", "ARS", "PEN", "BRL", "GBP", "PYG"):
+        assert UserPreferences.default(currency=code).currency == code
+    assert UserPreferences.default(currency="JPY").currency == "USD"

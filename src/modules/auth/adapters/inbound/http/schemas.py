@@ -84,6 +84,8 @@ class CurrentUserResponse(BaseModel):
     theme: str
     objective: str | None
     """`gastos` | `ahorrar` | `deudas` — what the user came for. `null` if skipped."""
+    timezone: str
+    """IANA zone the server uses for this user's calendar ("America/Bogota")."""
 
 
 class UpdateMeRequest(BaseModel):
@@ -97,3 +99,5 @@ class UpdatePreferencesRequest(BaseModel):
     currency: str | None = Field(default=None, max_length=3)
     theme: str | None = Field(default=None, max_length=8)
     objective: str | None = Field(default=None, max_length=16)
+    timezone: str | None = Field(default=None, max_length=64)
+    """IANA name; anything that is not a real zone is a 422."""

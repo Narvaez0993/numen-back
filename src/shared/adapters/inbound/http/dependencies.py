@@ -6,6 +6,7 @@ from fastapi import Depends, Header
 
 from src.shared.adapters.outbound.config.settings import Settings, get_settings
 from src.shared.domain.errors import UnauthorizedError
+from src.shared.domain.timezones import DEFAULT_TIMEZONE
 
 
 def get_current_user_id(
@@ -53,6 +54,8 @@ class CallerContext:
     """What the user is here for; Home leads with the figure that serves it."""
     language: str = "es"
     """The language the assistant speaks back in; UI copy lives on the client."""
+    timezone: str = DEFAULT_TIMEZONE
+    """Where their calendar runs: decides "today" when the client does not send it."""
 
 
 async def get_caller(
@@ -75,4 +78,5 @@ async def get_caller(
         currency=user.preferences.currency,
         objective=user.preferences.objective,
         language=user.preferences.language,
+        timezone=user.preferences.effective_timezone,
     )

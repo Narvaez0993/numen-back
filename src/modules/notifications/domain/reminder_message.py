@@ -45,13 +45,13 @@ def _lang(language: str) -> str:
     return EN if language == EN else ES
 
 
-def _amount(item: DueItem, lang: str) -> str:
+def _amount(item: DueItem) -> str:
     """Empty when there is nothing to state: "$0" would read as a mistake."""
-    return format_money(item.amount, item.currency, lang) if item.amount > 0 else ""
+    return format_money(item.amount, item.currency) if item.amount > 0 else ""
 
 
 def _line(item: DueItem, lang: str) -> str:
-    parts = [item.name, _WHEN[lang][item.days_ahead], _amount(item, lang)]
+    parts = [item.name, _WHEN[lang][item.days_ahead], _amount(item)]
     return " · ".join(part for part in parts if part)
 
 
@@ -65,7 +65,7 @@ def compose_reminder(items: list[DueItem], language: str) -> ReminderMessage:
             if item.days_ahead == 0
             else _ADVANCE_TITLE[lang][item.days_ahead]
         )
-        return ReminderMessage(title=template.format(name=item.name), body=_amount(item, lang))
+        return ReminderMessage(title=template.format(name=item.name), body=_amount(item))
 
     lines = [_line(item, lang) for item in items[:MAX_LINES]]
     rest = len(items) - MAX_LINES

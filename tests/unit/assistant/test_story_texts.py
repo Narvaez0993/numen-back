@@ -104,14 +104,14 @@ def test_the_variant_is_stable_across_runs_and_varies_across_users_and_months() 
     )
 
 
-def test_money_reads_like_each_language_writes_it() -> None:
+def test_money_reads_like_its_currency_writes_it_in_either_language() -> None:
     assert money(653_700, "COP", ES) == "$653.700"
-    assert money(653_700, "COP", EN) == "$653,700"
+    assert money(653_700, "COP", EN) == "$653.700"
     assert money(-77_750, "COP", ES) == "-$77.750"
     assert money(123_450, "USD", EN) == "$1,234.50"
-    assert money(123_400, "USD", ES) == "$1.234"
-    assert money(123_405, "USD", ES) == "$1.234,05"
-    assert money(999, "EUR", EN) == "€9.99"
+    assert money(123_400, "USD", ES) == "$1,234"
+    assert money(123_405, "USD", ES) == "$1,234.05"
+    assert money(999, "EUR", EN) == f"9,99{NBSP}€"
 
 
 def test_percentages_are_whole_absolute_and_typeset_per_language() -> None:
