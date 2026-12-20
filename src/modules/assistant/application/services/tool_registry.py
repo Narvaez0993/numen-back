@@ -34,7 +34,7 @@ from src.modules.assistant.application.ports.subscriptions_reader import Subscri
 from src.modules.assistant.domain.entities.debt_draft import PAYMENT, DebtDraft
 from src.modules.assistant.domain.entities.movement_draft import MovementDraft
 from src.modules.assistant.domain.usage import registrations_available
-from src.shared.domain.money import to_minor_units
+from src.shared.domain.money import parse_major_amount
 from src.shared.domain.period import MonthPeriod
 
 RESPOND_TOOL: Final[str] = "respond_with_blocks"
@@ -84,6 +84,26 @@ class ToolOutcome:
     draft: MovementDraft | None = None
     debt_draft: DebtDraft | None = None
     is_read: bool = False
+
+
+# The one format the model may send an amount in. The schema asks for a JSON number
+# so a thousands separator cannot be written at all; `_amount_minor_units` still
+# reads the legacy strings ("25.000", "12,50") a model may send anyway.
+_AMOUNT_FORMAT: Final[str] = (
+    "A plain JSON number in MAJOR units of the user's currency: digits only, with "
+    "'.' as the ONLY decimal separator and NO thousands separators, currency "
+    "symbols or words (25000, 3800000, 12.5 — never '25.000', '25,000' or "
+    "'12,50')."
+)
+
+
+def _amount_minor_units(args: dict[str, Any], currency: str) -> int:
+    """The tool's `amount` argument as stored minor units, tolerant of the
+    separators a model may still write (see `normalize_major_amount`)."""
+    raw = args.get("amount", "")
+    if isinstance(raw, bool) or not isinstance(raw, int | float | str):
+        raise ValueError(f"Invalid amount: {raw!r}")
+    return parse_major_amount(raw, currency)
 
 
 def _dump(payload: Any) -> str:
@@ -187,7 +207,7 @@ class ToolRegistry:
         if type_ not in MOVEMENT_TYPES:
             raise ValueError(f"type must be one of {sorted(MOVEMENT_TYPES)}")
 
-        amount = to_minor_units(str(args.get("amount", "")), ctx.currency)
+        amount = _amount_minor_units(args, ctx.currency)
         if amount <= 0:
             raise ValueError("amount must be positive")
 
@@ -292,7 +312,7 @@ class ToolRegistry:
         if direction not in DEBT_DIRECTIONS:
             raise ValueError(f"direction must be one of {sorted(DEBT_DIRECTIONS)}")
 
-        amount = to_minor_units(str(args.get("amount", "")), ctx.currency)
+        amount = _amount_minor_units(args, ctx.currency)
         if amount <= 0:
             raise ValueError("amount must be positive")
 
@@ -382,7 +402,7 @@ class ToolRegistry:
                 is_error=True,
             )
 
-        amount = to_minor_units(str(args.get("amount", "")), ctx.currency)
+        amount = _amount_minor_units(args, ctx.currency)
         if amount <= 0:
             raise ValueError("amount must be positive")
 
@@ -610,9 +630,9 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
         {
             "type": {"type": "string", "enum": sorted(MOVEMENT_TYPES)},
             "amount": {
-                "type": ["number", "string"],
+                "type": "number",
                 "description": (
-                    "Major units, as the user speaks them. A magnitude word "
+                    f"{_AMOUNT_FORMAT} A magnitude word "
                     "MULTIPLIES what comes before it and is never concatenated: "
                     "'25 mil' is 25000, and '3 millones 800' / '3 millones "
                     "ochocientos' are both 3800000 — never 3800. Dictation often "
@@ -675,9 +695,9 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
                 ),
             },
             "amount": {
-                "type": ["number", "string"],
+                "type": "number",
                 "description": (
-                    "Major units, as the user speaks them. A magnitude word "
+                    f"{_AMOUNT_FORMAT} A magnitude word "
                     "MULTIPLIES what comes before it and is never concatenated: "
                     "'25 mil' is 25000 and '3 millones 800' is 3800000, never 3800."
                 ),
@@ -719,9 +739,9 @@ _SPECS: Final[tuple[ToolSpec, ...]] = (
                 ),
             },
             "amount": {
-                "type": ["number", "string"],
+                "type": "number",
                 "description": (
-                    "Major units, as the user speaks them. A magnitude word "
+                    f"{_AMOUNT_FORMAT} A magnitude word "
                     "MULTIPLIES what comes before it: '25 mil' is 25000."
                 ),
             },

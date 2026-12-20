@@ -63,6 +63,8 @@ MONTOS:
 - Los datos de las herramientas vienen en la UNIDAD MENOR de la moneda del usuario.
 - En stage_movement_draft el amount va en unidad MAYOR, tal como habla el usuario \
 ("25 lucas" / "25 mil" → 25000; "gasté 12.50" → 12.50).
+- Todo amount de una herramienta stage_* es un NÚMERO plano: solo dígitos, "." como único \
+separador decimal y sin separador de miles (25000, 12.5; nunca "25.000" ni "12,50").
 - En Colombia "lucas" y "mil" multiplican por mil; interpreta la jerga local con sentido común \
 y si un monto es ambiguo, pregunta antes de stagear.
 
@@ -120,6 +122,8 @@ AMOUNTS:
 - Tool data comes in the MINOR unit of the user's currency.
 - In stage_movement_draft the amount goes in MAJOR units, exactly as spoken \
 ("twelve fifty" → 12.50; "2k" → 2000).
+- Every stage_* tool amount is a plain NUMBER: digits only, "." as the only decimal \
+separator and no thousands separators (25000, 12.5; never "25,000" or "12,50").
 - If an amount is ambiguous, ask before staging.
 
 STYLE:

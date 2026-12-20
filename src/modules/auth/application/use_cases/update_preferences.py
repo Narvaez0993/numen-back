@@ -17,10 +17,11 @@ class UpdatePreferencesUseCase:
     not**, because every stored amount is denominated in its minor unit.
 
     Changing it is treated as a **correction, never a conversion** (there are no
-    exchange rates here): the user's sources and forecasts are re-labelled so they
-    stay usable, and it is refused outright once there is a history that a re-label
-    would misread. Without this, changing the currency left the user's own accounts
-    unusable — every movement and subscription on them was rejected for a currency
+    exchange rates here): the user's sources and forecasts are re-labelled — the
+    numbers they typed kept as typed — so they stay usable, and it is refused
+    outright once there is a history that a re-label would misread. Without this,
+    changing the currency left the user's own accounts unusable — every movement
+    and subscription on them was rejected for a currency
     mismatch nobody could see.
     """
 
@@ -48,7 +49,9 @@ class UpdatePreferencesUseCase:
         async def apply() -> None:
             await self.auth_repository.save(updated)
             if currency_changed:
-                await self.currency_scope.restamp(input_dto.user_id, preferences.currency)
+                await self.currency_scope.restamp(
+                    input_dto.user_id, user.preferences.currency, preferences.currency
+                )
 
         # One unit: a saved preference whose sources kept the old currency is exactly
         # the broken state this use case exists to prevent.

@@ -165,3 +165,35 @@ def test_the_toolset_is_fixed_and_ends_with_the_terminal_tool() -> None:
     assert "stage_movement_draft" in names
     assert "stage_debt_draft" in names
     assert "stage_debt_payment_draft" in names
+
+
+@pytest.mark.parametrize(
+    ("amount", "expected"),
+    [
+        (25000, 25_000),
+        (25000.0, 25_000),
+        ("25000", 25_000),
+        # What a model may still write despite the schema: read, never 1000x off.
+        ("25.000", 25_000),
+        ("25,000", 25_000),
+        ("3.800.000", 3_800_000),
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_amount_is_read_whatever_separators_it_carries(
+    amount: object, expected: int
+) -> None:
+    outcome = await registry().execute(stage_call(amount=amount), ctx())
+
+    assert not outcome.is_error
+    assert json.loads(outcome.content)["amount_minor_units"] == expected
+
+
+def test_every_staging_tool_asks_for_the_amount_as_a_plain_number() -> None:
+    staging = [spec for spec in registry().specs() if "amount" in spec.input_schema["properties"]]
+
+    assert len(staging) == 3
+    for spec in staging:
+        amount = spec.input_schema["properties"]["amount"]
+        assert amount["type"] == "number"
+        assert "NO thousands separators" in amount["description"]

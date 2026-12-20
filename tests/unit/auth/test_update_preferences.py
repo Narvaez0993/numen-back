@@ -90,6 +90,8 @@ async def test_changing_the_currency_restamps_the_users_sources() -> None:
     await use_case.execute(UpdatePreferencesInputDTO(user_id=user.id, currency="COP"))
 
     assert scope.restamped == ["COP"]
+    # The scope needs both ends: amounts move by the difference in exponents.
+    assert scope.restamped_from == ["USD"]
 
 
 @pytest.mark.asyncio

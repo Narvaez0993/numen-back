@@ -170,12 +170,14 @@ class FakeCurrencyScope:
     def __init__(self, *, history: bool = False) -> None:
         self.history = history
         self.restamped: list[str] = []
+        self.restamped_from: list[str] = []
 
     async def has_history(self, user_id: UUID) -> bool:
         return self.history
 
-    async def restamp(self, user_id: UUID, currency: str) -> None:
+    async def restamp(self, user_id: UUID, previous: str, currency: str) -> None:
         self.restamped.append(currency)
+        self.restamped_from.append(previous)
 
 
 class ImmediateUnitOfWork:
