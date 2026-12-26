@@ -12,7 +12,7 @@ class ChargeDTO(BaseModel):
     id: str
     subscription_id: str
     due_on: str
-    amount: int
+    amount: int | None
     currency: str
     status: str
     movement_id: str | None

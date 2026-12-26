@@ -12,7 +12,8 @@ class SubscriptionDocument(Document):
     id: str = Field(default_factory=lambda: str(uuid4()))  # type: ignore[assignment]
     user_id: str
     name: str
-    amount: int
+    # None: the amount is not known, the subscription only reminds.
+    amount: int | None = None
     currency: str
     frequency: str
     # The cadence anchor, a date without time: every charge date is derived from it

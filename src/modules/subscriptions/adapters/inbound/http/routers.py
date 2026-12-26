@@ -116,6 +116,7 @@ async def update_subscription(
             subscription_id=subscription_id,
             name=body.name,
             amount=body.amount,
+            clear_amount="amount" in body.model_fields_set and body.amount is None,
             frequency=body.frequency,
             first_charge_on=body.first_charge_on,
             source_type=body.source_type,

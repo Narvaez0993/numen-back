@@ -23,6 +23,10 @@ class SettleUnconfirmedChargesUseCase:
     reverts the balances exactly like any other (see the delete use case in
     `movements`). That is what makes this safe enough to be automatic.
 
+    A charge **without an amount** is left alone: it belongs to a subscription that
+    only reminds, and registering it would mean inventing how much was paid. It stays
+    pending until the person confirms it with the amount, or skips it.
+
     One failure never stops the batch: another user's subscription being deleted
     mid-window must not leave everyone else's charges pending forever.
     """
@@ -36,6 +40,8 @@ class SettleUnconfirmedChargesUseCase:
         deadline = self.clock.now() - timedelta(hours=CONFIRMATION_WINDOW_HOURS)
         settled = 0
         for charge in await self.charge_repository.list_pending_before(deadline):
+            if charge.amount is None:
+                continue
             try:
                 await self.settlement.settle(charge, status="auto")
                 settled += 1

@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, Query
 
 from src.modules.assistant.adapters.inbound.http.schemas import (
+    ActionDraftEnvelope,
     ApplyPlayRequest,
     ChatHistoryResponse,
     ChatRequest,
     ChatTurnResponse,
+    ConfirmActionDraftRequest,
     ConfirmDebtDraftRequest,
     ConfirmDebtDraftResponse,
     ConfirmDraftRequest,
@@ -17,6 +19,10 @@ from src.modules.assistant.adapters.inbound.http.schemas import (
     ParseRequest,
     ParseResponse,
     UsageResponse,
+)
+from src.modules.assistant.application.dto.action_draft import (
+    ConfirmActionDraftInputDTO,
+    DiscardActionDraftInputDTO,
 )
 from src.modules.assistant.application.dto.chat import HistoryInputDTO, SendChatInputDTO
 from src.modules.assistant.application.dto.debt_draft_commands import (
@@ -33,10 +39,16 @@ from src.modules.assistant.application.use_cases.apply_play import (
     ApplyPlayInputDTO,
     ApplyPlayUseCase,
 )
+from src.modules.assistant.application.use_cases.confirm_action_draft import (
+    ConfirmActionDraftUseCase,
+)
 from src.modules.assistant.application.use_cases.confirm_debt_draft import (
     ConfirmDebtDraftUseCase,
 )
 from src.modules.assistant.application.use_cases.confirm_draft import ConfirmDraftUseCase
+from src.modules.assistant.application.use_cases.discard_action_draft import (
+    DiscardActionDraftUseCase,
+)
 from src.modules.assistant.application.use_cases.discard_debt_draft import (
     DiscardDebtDraftUseCase,
 )
@@ -151,6 +163,18 @@ def _depends_discard_debt() -> DiscardDebtDraftUseCase:
     from src.core.di.container import get_container
 
     return get_container().discard_debt_draft_use_case
+
+
+def _depends_confirm_action() -> ConfirmActionDraftUseCase:
+    from src.core.di.container import get_container
+
+    return get_container().confirm_action_draft_use_case
+
+
+def _depends_discard_action() -> DiscardActionDraftUseCase:
+    from src.core.di.container import get_container
+
+    return get_container().discard_action_draft_use_case
 
 
 def _depends_discard() -> DiscardDraftUseCase:
@@ -297,6 +321,41 @@ async def discard_debt_draft(
         DiscardDebtDraftInputDTO(user_id=caller.user_id, draft_id=draft_id)
     )
     return DiscardDebtDraftResponse(**output.model_dump())
+
+
+@router.post("/action-drafts/{draft_id}/confirm", response_model=ActionDraftEnvelope)
+async def confirm_action_draft(
+    draft_id: str,
+    body: ConfirmActionDraftRequest | None = None,
+    today: str | None = Query(default=None),
+    caller: CallerContext = Depends(get_caller),
+    use_case: ConfirmActionDraftUseCase = Depends(_depends_confirm_action),
+) -> ActionDraftEnvelope:
+    """Does what the draft says, through the module that owns it. Whatever that
+    module refuses comes back as its own error and the draft stays pending.
+    Confirming twice answers `assistant.draft_not_pending` instead of doing it again."""
+    output = await use_case.execute(
+        ConfirmActionDraftInputDTO(
+            user_id=caller.user_id,
+            tier=caller.tier,
+            today=resolve_today(today),
+            draft_id=draft_id,
+            overrides=body.overrides if body is not None else {},
+        )
+    )
+    return ActionDraftEnvelope(**output.model_dump())
+
+
+@router.post("/action-drafts/{draft_id}/discard", response_model=ActionDraftEnvelope)
+async def discard_action_draft(
+    draft_id: str,
+    caller: CallerContext = Depends(get_caller),
+    use_case: DiscardActionDraftUseCase = Depends(_depends_discard_action),
+) -> ActionDraftEnvelope:
+    output = await use_case.execute(
+        DiscardActionDraftInputDTO(user_id=caller.user_id, draft_id=draft_id)
+    )
+    return ActionDraftEnvelope(**output.model_dump())
 
 
 @router.get("/feed", response_model=FeedResponse)

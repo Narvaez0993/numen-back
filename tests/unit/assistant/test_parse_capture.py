@@ -16,6 +16,7 @@ from .fakes import (
     TODAY,
     USER_ID,
     FakeAccountsReader,
+    FakeActionDrafts,
     FakeActionLog,
     FakeAgentModel,
     FakeCategoriesReader,
@@ -39,6 +40,7 @@ def use_case(
     usage = usage or FakeUsageCounters()
     action_log = FakeActionLog()
     case = ParseCaptureUseCase(
+        action_drafts=FakeActionDrafts(),
         agent_model=model,
         tool_registry=registry(),
         drafts=drafts,

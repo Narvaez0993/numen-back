@@ -111,7 +111,8 @@ class UpcomingChargeResponse(BaseModel):
     subscription_id: str
     """The client resolves the name and icon from its subscriptions catalog."""
     charge_on: str
-    amount: int
+    amount: int | None
+    """`null`: no amount, it only reminds; confirming it asks for one."""
     status: str
     """`pending` (due, waiting for confirmation) or `scheduled` (a future date)."""
     charge_id: str | None

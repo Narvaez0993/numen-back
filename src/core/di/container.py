@@ -43,6 +43,27 @@ from src.modules.accounts.application.use_cases.update_pocket import UpdatePocke
 from src.modules.assistant.adapters.outbound.accounts.accounts_accounts_reader import (
     AccountsAccountsReader,
 )
+from src.modules.assistant.adapters.outbound.actions.account_actions import (
+    AccountActions,
+    CreditCardActions,
+    PocketActions,
+)
+from src.modules.assistant.adapters.outbound.actions.budget_actions import BudgetActions
+from src.modules.assistant.adapters.outbound.actions.category_actions import CategoryActions
+from src.modules.assistant.adapters.outbound.actions.debt_actions import DebtActions
+from src.modules.assistant.adapters.outbound.actions.goal_actions import GoalActions
+from src.modules.assistant.adapters.outbound.actions.loan_actions import LoanActions
+from src.modules.assistant.adapters.outbound.actions.movement_actions import MovementActions
+from src.modules.assistant.adapters.outbound.actions.reminder_settings_actions import (
+    ReminderSettingsActions,
+)
+from src.modules.assistant.adapters.outbound.actions.routing_action_executor import (
+    EntityActions,
+    RoutingActionExecutor,
+)
+from src.modules.assistant.adapters.outbound.actions.subscription_actions import (
+    SubscriptionActions,
+)
 from src.modules.assistant.adapters.outbound.ai.anthropic_agent_model import AnthropicAgentModel
 from src.modules.assistant.adapters.outbound.auth.auth_users_reader import AuthUsersReader
 from src.modules.assistant.adapters.outbound.budgets.budgets_budget_writer import (
@@ -66,8 +87,15 @@ from src.modules.assistant.adapters.outbound.goals.goals_goals_reader import Goa
 from src.modules.assistant.adapters.outbound.ledger.movements_movement_recorder import (
     MovementsMovementRecorder,
 )
+from src.modules.assistant.adapters.outbound.loans.loans_reader import LoansLoansReader
 from src.modules.assistant.adapters.outbound.movements.movements_movements_reader import (
     MovementsMovementsReader,
+)
+from src.modules.assistant.adapters.outbound.notifications.reminder_settings_reader import (
+    NotificationsReminderSettingsReader,
+)
+from src.modules.assistant.adapters.outbound.persistence.repositories.mongo_action_drafts import (
+    MongoActionDraftRepository,
 )
 from src.modules.assistant.adapters.outbound.persistence.repositories.mongo_action_log import (
     MongoAIActionLog,
@@ -96,6 +124,8 @@ from src.modules.assistant.adapters.outbound.subscriptions.subscriptions_reader 
 from src.modules.assistant.application.ports.accounts_reader import (
     AccountsReader as AssistantAccountsReader,
 )
+from src.modules.assistant.application.ports.action_draft_repository import ActionDraftRepository
+from src.modules.assistant.application.ports.action_executor import ActionExecutor
 from src.modules.assistant.application.ports.action_log import ActionLog
 from src.modules.assistant.application.ports.agent_model import AgentModel
 from src.modules.assistant.application.ports.agent_output_repository import (
@@ -145,10 +175,16 @@ from src.modules.assistant.application.use_cases.compose_monthly_summary import 
 from src.modules.assistant.application.use_cases.compose_weekly_review import (
     ComposeWeeklyReviewUseCase,
 )
+from src.modules.assistant.application.use_cases.confirm_action_draft import (
+    ConfirmActionDraftUseCase,
+)
 from src.modules.assistant.application.use_cases.confirm_debt_draft import (
     ConfirmDebtDraftUseCase,
 )
 from src.modules.assistant.application.use_cases.confirm_draft import ConfirmDraftUseCase
+from src.modules.assistant.application.use_cases.discard_action_draft import (
+    DiscardActionDraftUseCase,
+)
 from src.modules.assistant.application.use_cases.discard_debt_draft import (
     DiscardDebtDraftUseCase,
 )
@@ -677,6 +713,8 @@ class Container:
     chat_message_repository: ChatMessageRepository
     movement_draft_repository: DraftRepository
     debt_draft_repository: DebtDraftRepository
+    action_draft_repository: ActionDraftRepository
+    assistant_action_executor: ActionExecutor
     assistant_usage_counters: UsageCounters
     assistant_insight_dismissals: InsightDismissals
     assistant_agent_outputs: AgentOutputRepository
@@ -703,6 +741,8 @@ class Container:
     discard_draft_use_case: DiscardDraftUseCase
     confirm_debt_draft_use_case: ConfirmDebtDraftUseCase
     discard_debt_draft_use_case: DiscardDebtDraftUseCase
+    confirm_action_draft_use_case: ConfirmActionDraftUseCase
+    discard_action_draft_use_case: DiscardActionDraftUseCase
     get_assistant_usage_use_case: GetUsageUseCase
     get_assistant_feed_use_case: GetAssistantFeedUseCase
     dismiss_insight_use_case: DismissInsightUseCase
@@ -972,6 +1012,12 @@ def build_container(settings: Settings | None = None) -> Container:
     chat_message_repository: ChatMessageRepository = MongoChatMessageRepository()
     movement_draft_repository: DraftRepository = MongoMovementDraftRepository()
     debt_draft_repository: DebtDraftRepository = MongoDebtDraftRepository()
+    action_draft_repository: ActionDraftRepository = MongoActionDraftRepository()
+    # The handlers are filled in once the container exists (see the end of this
+    # function): they reuse the very use cases the screens call, and those are built
+    # as the container is assembled.
+    action_handlers: dict[str, EntityActions] = {}
+    assistant_action_executor: ActionExecutor = RoutingActionExecutor(handlers=action_handlers)
     assistant_usage_counters: UsageCounters = MongoAIUsageCounters()
     assistant_insight_dismissals: InsightDismissals = MongoInsightDismissals()
     assistant_agent_outputs: AgentOutputRepository = MongoAgentOutputs()
@@ -1040,6 +1086,10 @@ def build_container(settings: Settings | None = None) -> Container:
         debts=assistant_debts_reader,
         subscriptions=assistant_subscriptions_reader,
         categories=assistant_categories_reader,
+        loans=LoansLoansReader(list_loans=list_loans_use_case),
+        reminders=NotificationsReminderSettingsReader(
+            get_settings=get_notification_settings_use_case
+        ),
     )
     assistant_plan_limits = PlanLimits(
         registrations_free=settings.assistant_registrations_free_limit,
@@ -1108,7 +1158,7 @@ def build_container(settings: Settings | None = None) -> Container:
         refresh_ttl_days=settings.jwt_refresh_ttl_days,
     )
 
-    return Container(
+    container = Container(
         settings=settings,
         auth_repository=auth_repository,
         password_hasher=password_hasher,
@@ -1417,6 +1467,8 @@ def build_container(settings: Settings | None = None) -> Container:
         chat_message_repository=chat_message_repository,
         movement_draft_repository=movement_draft_repository,
         debt_draft_repository=debt_draft_repository,
+        action_draft_repository=action_draft_repository,
+        assistant_action_executor=assistant_action_executor,
         assistant_usage_counters=assistant_usage_counters,
         assistant_insight_dismissals=assistant_insight_dismissals,
         assistant_agent_outputs=assistant_agent_outputs,
@@ -1452,6 +1504,7 @@ def build_container(settings: Settings | None = None) -> Container:
             model_name=settings.anthropic_model,
             history_window=settings.assistant_history_window,
             max_tool_iterations=settings.assistant_max_tool_iterations,
+            action_drafts=action_draft_repository,
         ),
         parse_capture_use_case=ParseCaptureUseCase(
             agent_model=assistant_agent_model,
@@ -1466,10 +1519,12 @@ def build_container(settings: Settings | None = None) -> Container:
             plan_limits=assistant_plan_limits,
             pricing=assistant_pricing,
             model_name=settings.anthropic_model,
+            action_drafts=action_draft_repository,
         ),
         get_chat_history_use_case=GetChatHistoryUseCase(
             chat_messages=chat_message_repository,
             drafts=movement_draft_repository,
+            action_drafts=action_draft_repository,
         ),
         confirm_draft_use_case=ConfirmDraftUseCase(
             drafts=movement_draft_repository,
@@ -1485,6 +1540,15 @@ def build_container(settings: Settings | None = None) -> Container:
         ),
         discard_debt_draft_use_case=DiscardDebtDraftUseCase(
             debt_drafts=debt_draft_repository,
+        ),
+        confirm_action_draft_use_case=ConfirmActionDraftUseCase(
+            action_drafts=action_draft_repository,
+            action_executor=assistant_action_executor,
+            accounts_reader=assistant_accounts_reader,
+            categories_reader=assistant_categories_reader,
+        ),
+        discard_action_draft_use_case=DiscardActionDraftUseCase(
+            action_drafts=action_draft_repository,
         ),
         get_assistant_usage_use_case=GetUsageUseCase(
             usage_counters=assistant_usage_counters,
@@ -1539,6 +1603,72 @@ def build_container(settings: Settings | None = None) -> Container:
             goal_reader=top_goal_reader,
         ),
     )
+    action_handlers.update(_action_handlers(container))
+    return container
+
+
+def _action_handlers(c: Container) -> dict[str, EntityActions]:
+    """What the assistant can do, entity by entity — each through the use cases the
+    app's own screens call, so a rule is never checked in two places."""
+    return {
+        "subscription": SubscriptionActions(
+            create_subscription=c.create_subscription_use_case,
+            update_subscription=c.update_subscription_use_case,
+            delete_subscription=c.delete_subscription_use_case,
+        ),
+        "category": CategoryActions(
+            create_category=c.create_category_use_case,
+            update_category=c.update_category_use_case,
+            delete_category=c.delete_category_use_case,
+        ),
+        "account": AccountActions(
+            create_account=c.create_account_use_case,
+            update_account=c.update_account_use_case,
+            delete_account=c.delete_account_use_case,
+        ),
+        "credit_card": CreditCardActions(
+            create_credit_card=c.create_credit_card_use_case,
+            update_credit_card=c.update_credit_card_use_case,
+            delete_credit_card=c.delete_credit_card_use_case,
+        ),
+        "pocket": PocketActions(
+            create_pocket=c.create_pocket_use_case,
+            update_pocket=c.update_pocket_use_case,
+            delete_pocket=c.delete_pocket_use_case,
+        ),
+        "budget": BudgetActions(
+            create_budget=c.create_budget_use_case,
+            update_budget=c.update_budget_use_case,
+            delete_budget=c.delete_budget_use_case,
+        ),
+        "goal": GoalActions(
+            create_goal=c.create_goal_use_case,
+            update_goal=c.update_goal_use_case,
+            delete_goal=c.delete_goal_use_case,
+            contribute=c.contribute_use_case,
+            withdraw=c.withdraw_use_case,
+        ),
+        "loan": LoanActions(
+            list_loans=c.list_loans_use_case,
+            create_loan=c.create_loan_use_case,
+            update_loan=c.update_loan_use_case,
+            delete_loan=c.delete_loan_use_case,
+        ),
+        "movement": MovementActions(
+            update_movement=c.update_movement_use_case,
+            delete_movement=c.delete_movement_use_case,
+        ),
+        "reminder_settings": ReminderSettingsActions(
+            get_settings=c.get_notification_settings_use_case,
+            update_settings=c.update_notification_settings_use_case,
+        ),
+        "debt": DebtActions(
+            update_debt=c.update_debt_use_case,
+            delete_debt=c.delete_debt_use_case,
+            write_off_debt=c.write_off_debt_use_case,
+            reopen_debt=c.reopen_debt_use_case,
+        ),
+    }
 
 
 @lru_cache

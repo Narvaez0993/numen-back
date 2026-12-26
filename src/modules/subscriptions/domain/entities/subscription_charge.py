@@ -28,6 +28,10 @@ class SubscriptionCharge:
     tomorrow must not rewrite what was owed today, and the user may confirm a
     different amount (the price went up) without the record contradicting itself.
 
+    `amount` is `None` when the subscription had none ("remind me, I do not know how
+    much"). Such a charge is **never** registered by the engine: nobody can invent
+    the number, so it waits until the person confirms it with one, or skips it.
+
     The charge is also the idempotency guard: one per `(user, subscription, due_on)`,
     enforced by a unique index, so no run of the job can charge the same day twice.
     """
@@ -36,7 +40,7 @@ class SubscriptionCharge:
     user_id: UUID
     subscription_id: str
     due_on: str
-    amount: int
+    amount: int | None
     currency: str
     status: ChargeStatus
     opened_at: datetime
@@ -50,7 +54,7 @@ class SubscriptionCharge:
         user_id: UUID,
         subscription_id: str,
         due_on: str,
-        amount: int,
+        amount: int | None,
         currency: str,
         opened_at: datetime,
     ) -> "SubscriptionCharge":

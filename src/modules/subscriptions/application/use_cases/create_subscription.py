@@ -51,7 +51,7 @@ class CreateSubscriptionUseCase:
         subscription = Subscription.create(
             user_id=input_dto.user_id,
             name=clean_name(input_dto.name),
-            amount=ensure_amount(input_dto.amount),
+            amount=None if input_dto.amount is None else ensure_amount(input_dto.amount),
             currency=input_dto.currency,
             frequency=ensure_frequency(input_dto.frequency),
             first_charge_on=ensure_charge_date(input_dto.first_charge_on),

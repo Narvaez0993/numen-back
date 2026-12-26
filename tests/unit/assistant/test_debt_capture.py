@@ -44,6 +44,7 @@ from .fakes import (
     TODAY,
     USER_ID,
     FakeAccountsReader,
+    FakeActionDrafts,
     FakeActionLog,
     FakeAgentModel,
     FakeCategoriesReader,
@@ -87,6 +88,7 @@ def _capture(
     debt_drafts = FakeDebtDrafts()
     usage = FakeUsageCounters()
     case = ParseCaptureUseCase(
+        action_drafts=FakeActionDrafts(),
         agent_model=model,
         tool_registry=registry(debts=FakeDebtsReader(people, debts)),
         drafts=drafts,

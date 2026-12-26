@@ -161,7 +161,7 @@ class UpcomingChargeDTO(BaseModel):
 
     subscription_id: str
     charge_on: str
-    amount: int
+    amount: int | None
     status: str
     charge_id: str | None
 

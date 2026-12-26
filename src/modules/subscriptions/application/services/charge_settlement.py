@@ -9,7 +9,10 @@ from src.modules.subscriptions.domain.entities.subscription_charge import (
     ChargeStatus,
     SubscriptionCharge,
 )
-from src.modules.subscriptions.domain.errors import SubscriptionNotFoundError
+from src.modules.subscriptions.domain.errors import (
+    ChargeAmountRequiredError,
+    SubscriptionNotFoundError,
+)
 from src.shared.application.ports.clock import Clock
 from src.shared.application.ports.unit_of_work import UnitOfWork
 
@@ -52,6 +55,9 @@ class ChargeSettlement:
 
         # What was really charged wins over what was expected: prices go up.
         final_amount = amount if amount is not None else charge.amount
+        if final_amount is None:
+            # The subscription only reminds: nobody but the person knows the number.
+            raise ChargeAmountRequiredError()
         settled_at = self.clock.now()
 
         async def apply() -> SubscriptionCharge:

@@ -16,6 +16,7 @@ from uuid import uuid4
 from pydantic import ValidationError as PydanticValidationError
 
 from src.modules.assistant.application.dto.blocks import (
+    ActionDraftRefBlock,
     DebtDraftRefBlock,
     DraftRefBlock,
     LlmBlock,
@@ -31,6 +32,9 @@ from src.modules.assistant.application.dto.chat import (
     UsageOutputDTO,
 )
 from src.modules.assistant.application.ports.accounts_reader import AccountsReader
+from src.modules.assistant.application.ports.action_draft_repository import (
+    ActionDraftRepository,
+)
 from src.modules.assistant.application.ports.action_log import ActionLog, ActionLogEntry
 from src.modules.assistant.application.ports.agent_model import (
     ZERO_USAGE,
@@ -56,6 +60,7 @@ from src.modules.assistant.application.services.tool_registry import (
     ToolContext,
     ToolRegistry,
 )
+from src.modules.assistant.domain.entities.action_draft import ActionDraft
 from src.modules.assistant.domain.entities.debt_draft import DebtDraft
 from src.modules.assistant.domain.entities.movement_draft import MovementDraft
 from src.modules.assistant.domain.errors import (
@@ -87,6 +92,7 @@ class _LoopOutcome:
     staged_debts: tuple[DebtDraft, ...]
     read_tools_used: bool
     charged: bool
+    staged_actions: tuple[ActionDraft, ...] = ()
     """False when we answered with a canned line (refusal / protocol fallback):
     our failure to answer is never billed to the user."""
 
@@ -108,6 +114,7 @@ class SendChatMessageUseCase:
     model_name: str
     history_window: int
     max_tool_iterations: int
+    action_drafts: ActionDraftRepository
 
     async def execute(self, input_dto: SendChatInputDTO) -> ChatTurnOutputDTO:
         period = input_dto.today[:7]
@@ -167,12 +174,24 @@ class SendChatMessageUseCase:
             if outcome.charged
             else []
         )
+        kept_action_ids = {
+            block.action_draft_id
+            for block in outcome.blocks
+            if isinstance(block, ActionDraftRefBlock)
+        }
+        action_drafts_to_persist = (
+            [d for d in outcome.staged_actions if d.id in kept_action_ids]
+            if outcome.charged
+            else []
+        )
         has_data_blocks = any(
             block.type in {"stat", "chart", "navigate"} for block in outcome.blocks
         )
         consumption = (
             derive_consumption(
-                len(drafts_to_persist) + len(debt_drafts_to_persist),
+                len(drafts_to_persist)
+                + len(debt_drafts_to_persist)
+                + len(action_drafts_to_persist),
                 read_tools_used=outcome.read_tools_used,
                 has_data_blocks=has_data_blocks,
             )
@@ -194,6 +213,8 @@ class SendChatMessageUseCase:
                 await self.drafts.save_many(drafts_to_persist)
             if debt_drafts_to_persist:
                 await self.debt_drafts.save_many(debt_drafts_to_persist)
+            if action_drafts_to_persist:
+                await self.action_drafts.save_many(action_drafts_to_persist)
             await self.chat_messages.append(assistant_message)
             if consumption.registrations or consumption.messages:
                 await self.usage_counters.consume(
@@ -208,11 +229,17 @@ class SendChatMessageUseCase:
 
         drafts_by_id = {draft.id: draft for draft in drafts_to_persist}
         debt_drafts_by_id = {draft.id: draft for draft in debt_drafts_to_persist}
+        action_drafts_by_id = {d.id: d for d in action_drafts_to_persist}
         return ChatTurnOutputDTO(
             message=ChatMessageDTO(
                 id=assistant_message.id,
                 role="assistant",
-                blocks=hydrate_blocks(assistant_message.blocks, drafts_by_id, debt_drafts_by_id),
+                blocks=hydrate_blocks(
+                    assistant_message.blocks,
+                    drafts_by_id,
+                    debt_drafts_by_id,
+                    action_drafts_by_id,
+                ),
                 created_at=assistant_message.created_at,
             ),
             usage=UsageOutputDTO(
@@ -241,6 +268,7 @@ class SendChatMessageUseCase:
         specs = self.tool_registry.specs()
         staged: list[MovementDraft] = []
         staged_debts: list[DebtDraft] = []
+        staged_actions: list[ActionDraft] = []
         read_tools_used = False
         retried_blocks = False
 
@@ -267,6 +295,7 @@ class SendChatMessageUseCase:
                         parsed.blocks,
                         {draft.id for draft in staged},
                         {draft.id for draft in staged_debts},
+                        {draft.id for draft in staged_actions},
                     )
                     return _LoopOutcome(
                         blocks=tuple(parsed.blocks),
@@ -274,6 +303,7 @@ class SendChatMessageUseCase:
                         staged_debts=tuple(staged_debts),
                         read_tools_used=read_tools_used,
                         charged=True,
+                        staged_actions=tuple(staged_actions),
                     )
                 except (PydanticValidationError, ValueError) as exc:
                     if retried_blocks:
@@ -322,6 +352,7 @@ class SendChatMessageUseCase:
                     text,
                     {draft.id for draft in staged},
                     {draft.id for draft in staged_debts},
+                    {draft.id for draft in staged_actions},
                 )
                 if salvaged is not None:
                     return _LoopOutcome(
@@ -330,6 +361,7 @@ class SendChatMessageUseCase:
                         staged_debts=tuple(staged_debts),
                         read_tools_used=read_tools_used,
                         charged=True,
+                        staged_actions=tuple(staged_actions),
                     )
                 if _looks_like_block_json(text) and not retried_blocks:
                     # Almost-blocks that did not validate: showing them raw is the
@@ -374,13 +406,15 @@ class SendChatMessageUseCase:
                     today=input_dto.today,
                     registrations_used=registrations_used,
                     registrations_limit=registrations_limit,
-                    staged_count=len(staged) + len(staged_debts),
+                    staged_count=len(staged) + len(staged_debts) + len(staged_actions),
                 )
                 result = await self.tool_registry.execute(call, context)
                 if result.draft is not None:
                     staged.append(result.draft)
                 if result.debt_draft is not None:
                     staged_debts.append(result.debt_draft)
+                if result.action_draft is not None:
+                    staged_actions.append(result.action_draft)
                 if result.is_read:
                     read_tools_used = True
                 results.append(
@@ -468,7 +502,10 @@ def _render_history(messages: tuple[StoredChatMessage, ...]) -> list[ModelMessag
 
 
 def _ensure_draft_refs_exist(
-    blocks: list[LlmBlock], known_ids: set[str], known_debt_ids: set[str]
+    blocks: list[LlmBlock],
+    known_ids: set[str],
+    known_debt_ids: set[str],
+    known_action_ids: set[str],
 ) -> None:
     for block in blocks:
         if isinstance(block, DraftRefBlock) and block.draft_id not in known_ids:
@@ -477,10 +514,17 @@ def _ensure_draft_refs_exist(
             raise ValueError(
                 f"debt_draft block references unknown debt_draft_id {block.debt_draft_id!r}"
             )
+        if isinstance(block, ActionDraftRefBlock) and block.action_draft_id not in known_action_ids:
+            raise ValueError(
+                f"action_draft block references unknown action_draft_id {block.action_draft_id!r}"
+            )
 
 
 def _parse_blocks_from_text(
-    text: str, known_draft_ids: set[str], known_debt_draft_ids: set[str]
+    text: str,
+    known_draft_ids: set[str],
+    known_debt_draft_ids: set[str],
+    known_action_draft_ids: set[str],
 ) -> tuple[LlmBlock, ...] | None:
     """Blocks the model wrote as prose instead of calling the tool — salvage them.
 
@@ -497,7 +541,12 @@ def _parse_blocks_from_text(
         return None
     try:
         validated = RespondWithBlocksInput.model_validate({"blocks": payload})
-        _ensure_draft_refs_exist(validated.blocks, known_draft_ids, known_debt_draft_ids)
+        _ensure_draft_refs_exist(
+            validated.blocks,
+            known_draft_ids,
+            known_debt_draft_ids,
+            known_action_draft_ids,
+        )
     except (PydanticValidationError, ValueError):
         return None
     return tuple(validated.blocks)

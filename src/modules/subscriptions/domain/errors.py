@@ -44,6 +44,16 @@ class ChargeAlreadySettledError(ConflictError):
         super().__init__("This charge was already settled")
 
 
+class ChargeAmountRequiredError(ValidationError):
+    """The charge has no amount (its subscription only reminds), so confirming it
+    has to say how much was paid."""
+
+    code: ClassVar[str] = "subscriptions.charge_amount_required"
+
+    def __init__(self) -> None:
+        super().__init__("This charge has no amount: say how much you paid")
+
+
 class SubscriptionSourceCurrencyMismatchError(ValidationError):
     """Same as movements': the account and the home currency disagree, and no form
     field the user can edit will fix it — so it says what is actually wrong."""

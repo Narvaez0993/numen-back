@@ -17,6 +17,9 @@ from src.modules.accounts.adapters.outbound.persistence.documents.credit_card_do
 from src.modules.accounts.adapters.outbound.persistence.documents.pocket_document import (
     PocketDocument,
 )
+from src.modules.assistant.adapters.outbound.persistence.documents.action_draft_document import (
+    ActionDraftDocument,
+)
 from src.modules.assistant.adapters.outbound.persistence.documents.action_log_document import (
     AIActionLogDocument,
 )
@@ -112,6 +115,7 @@ ALL_DOCUMENTS: list[type[Document]] = [
     ChatMessageDocument,
     DebtDraftDocument,
     MovementDraftDocument,
+    ActionDraftDocument,
     AIUsageCounterDocument,
     AIActionLogDocument,
     InsightDismissalDocument,

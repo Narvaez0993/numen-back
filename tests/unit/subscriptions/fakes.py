@@ -104,7 +104,7 @@ def subscription(
     *,
     user_id: UUID | None = None,
     name: str = "Netflix",
-    amount: int = 30_900,
+    amount: int | None = 30_900,
     frequency: Frequency = "monthly",
     first_charge_on: str = "2026-07-28",
     source: SourceRef = ACCOUNT,
@@ -231,7 +231,7 @@ def charge(
     user_id: UUID,
     subscription_id: str,
     due_on: str = TODAY,
-    amount: int = 30_900,
+    amount: int | None = 30_900,
     opened_at: datetime = FIXED_NOW,
     status: ChargeStatus = "pending",
 ) -> SubscriptionCharge:

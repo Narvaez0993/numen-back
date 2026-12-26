@@ -25,7 +25,10 @@ from src.modules.assistant.application.ports.movements_reader import (
     DaySpendView,
     MovementsReader,
 )
-from src.modules.assistant.application.ports.subscriptions_reader import SubscriptionsReader
+from src.modules.assistant.application.ports.subscriptions_reader import (
+    SubscriptionsReader,
+    with_amount,
+)
 from src.modules.assistant.application.ports.users_reader import UserView
 from src.modules.assistant.application.services.corte_composer import (
     CORTE_MIN_MOVEMENTS,
@@ -103,11 +106,13 @@ class ComposeMonthlySummaryUseCase:
         subscriptions = await self.subscriptions_reader.subscriptions(
             user.user_id, user.currency, today
         )
-        next_charges = await self.subscriptions_reader.upcoming_charges(
-            user.user_id,
-            user.currency,
-            *month_bounds(shift_month(period, 1)),
-            NEXT_CHARGES_LIMIT,
+        next_charges = with_amount(
+            await self.subscriptions_reader.upcoming_charges(
+                user.user_id,
+                user.currency,
+                *month_bounds(shift_month(period, 1)),
+                NEXT_CHARGES_LIMIT,
+            )
         )
 
         facts = CorteFacts(

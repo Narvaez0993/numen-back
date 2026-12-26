@@ -26,7 +26,8 @@ class SubscriptionSchedule:
     """A running subscription and the days it charges within the window asked for."""
 
     name: str
-    amount: int
+    amount: int | None
+    """`None`: the person did not say how much — it is still worth reminding."""
     currency: str
     remind: str
     charge_dates: tuple[str, ...]
@@ -47,7 +48,7 @@ class LoanTerms:
 @dataclass(frozen=True)
 class DueItem:
     name: str
-    amount: int
+    amount: int | None
     currency: str
     days_ahead: int
     """0 is today; otherwise the lead its `remind` asked for."""

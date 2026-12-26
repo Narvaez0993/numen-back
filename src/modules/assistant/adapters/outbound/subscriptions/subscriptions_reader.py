@@ -41,6 +41,11 @@ class SubscriptionsSubscriptionsReader:
                     frequency=s.frequency,
                     next_charge_on=s.next_charge_on,
                     first_charge_on=s.first_charge_on,
+                    source_type=s.source_type,
+                    source_id=s.source_id,
+                    category_id=s.category_id,
+                    remind=s.remind,
+                    active=s.active,
                 )
                 for s in output.subscriptions
             ),
