@@ -116,8 +116,11 @@ def monthly_equivalent(subscription: Subscription) -> int:
     """What this subscription costs per month, to state a comparable total.
 
     Weekly and yearly are normalised, so "monthly total" means the same thing for
-    a gym paid weekly and a domain paid once a year.
+    a gym paid weekly and a domain paid once a year. One without an amount adds
+    nothing: there is no number to state.
     """
+    if subscription.amount is None:
+        return 0
     if subscription.frequency == "monthly":
         return subscription.amount
     if subscription.frequency == "weekly":
@@ -126,6 +129,8 @@ def monthly_equivalent(subscription: Subscription) -> int:
 
 
 def yearly_equivalent(subscription: Subscription) -> int:
+    if subscription.amount is None:
+        return 0
     if subscription.frequency == "monthly":
         return subscription.amount * _MONTHS_PER_YEAR
     if subscription.frequency == "weekly":

@@ -10,7 +10,7 @@ def item(
     name: str = "Netflix",
     days_ahead: int = 1,
     *,
-    amount: int = 89_900,
+    amount: int | None = 89_900,
     kind: PaymentKind = "subscription",
     currency: str = "COP",
 ) -> DueItem:
@@ -107,3 +107,39 @@ def test_exactly_five_payments_need_no_count() -> None:
 
 def test_a_language_the_app_does_not_speak_falls_back_to_spanish() -> None:
     assert compose_reminder([item()], "pt").title == "Mañana se paga Netflix"
+
+
+@pytest.mark.parametrize(
+    ("language", "title", "body"),
+    [
+        ("es", "Hoy se paga Internet", "Cuando lo pagues, anota cuánto fue."),
+        ("en", "Internet is due today", "Once you pay it, log how much it was."),
+    ],
+)
+def test_a_payment_with_no_amount_due_today_is_a_nudge_that_asks_how_much_it_was(
+    language: str, title: str, body: str
+) -> None:
+    """Nobody knows the number until the bill arrives, so there is no "did it charge
+    you?" and no "$0" — only the day, and what to do after."""
+    message = compose_reminder([item("Internet", 0, amount=None)], language)
+
+    assert (message.title, message.body) == (title, body)
+
+
+@pytest.mark.parametrize(
+    ("language", "title"),
+    [("es", "Mañana se paga Internet"), ("en", "Internet is due tomorrow")],
+)
+def test_a_payment_with_no_amount_ahead_says_when_and_states_no_figure(
+    language: str, title: str
+) -> None:
+    message = compose_reminder([item("Internet", 1, amount=None)], language)
+
+    assert (message.title, message.body) == (title, "")
+
+
+def test_among_several_a_payment_with_no_amount_is_a_line_without_a_figure() -> None:
+    several = compose_reminder([item("Internet", 0, amount=None), item("Spotify")], "es")
+
+    assert several.title == "Tienes 2 pagos cerca"
+    assert several.body == "Internet · hoy\nSpotify · mañana · $89.900"

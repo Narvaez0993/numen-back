@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -100,6 +100,36 @@ class DebtDraftResponse(BaseModel):
     debt_id: str | None
 
 
+class ActionRowResponse(BaseModel):
+    field: str
+    """A key the client translates (`amount`, `source_id`, `first_charge_on`…)."""
+    before: str | int | float | bool | None
+    after: str | int | float | bool | None
+    """Raw values. `before` null: it did not exist. `after` null: it will not exist.
+    Equal: it stays as it is (shown so the card says what it is about)."""
+    format: str
+    """`text` | `money` (minor units) | `date` (YYYY-MM-DD) | `percent` (fraction) |
+    `number` | `bool` | `choice` (a key the client translates)."""
+
+
+class ActionDraftResponse(BaseModel):
+    """Something the user asked the assistant to do in the app, waiting for a yes."""
+
+    id: str
+    entity: str
+    action: str
+    target_id: str | None
+    title: str
+    """The thing's own name. Empty when it has none (the month's cap, the settings)."""
+    subtitle: str | None
+    rows: list[ActionRowResponse]
+    missing: list[str]
+    """Fields the card must ask before confirming; send them in `overrides`."""
+    status: str
+    result_id: str | None
+    currency: str
+
+
 class ParseRequest(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     source: Literal["voice", "text"]
@@ -113,6 +143,7 @@ class ParseResponse(BaseModel):
 
     drafts: list[DraftResponse]
     debt_drafts: list[DebtDraftResponse] = []
+    action_drafts: list[ActionDraftResponse] = []
     clarification: str | None
     notice: str | None = None
     usage: UsageResponse
@@ -170,3 +201,16 @@ class ConfirmDebtDraftResponse(BaseModel):
 
 class DiscardDebtDraftResponse(BaseModel):
     draft: DebtDraftResponse
+
+
+class ConfirmActionDraftRequest(BaseModel):
+    """`overrides` are the card's answers, field → raw value: what was `missing`, and
+    anything the person corrected. Money in minor units, dates as `YYYY-MM-DD`,
+    rates as fractions, references as ids. An explicit `null` clears a field that
+    may be empty."""
+
+    overrides: dict[str, Any] = Field(default_factory=dict)
+
+
+class ActionDraftEnvelope(BaseModel):
+    draft: ActionDraftResponse

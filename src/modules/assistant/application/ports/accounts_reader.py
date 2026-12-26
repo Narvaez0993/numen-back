@@ -35,6 +35,8 @@ class CreditCardView:
     name: str
     debt: int
     limit: int | None
+    cutoff_day: int | None = None
+    due_day: int | None = None
 
 
 @dataclass(frozen=True)

@@ -27,6 +27,7 @@ from .fakes import (
     USER_ID,
     FailingAgentModel,
     FakeAccountsReader,
+    FakeActionDrafts,
     FakeActionLog,
     FakeAgentModel,
     FakeCategoriesReader,
@@ -56,6 +57,7 @@ def use_case(
     usage = usage or FakeUsageCounters()
     action_log = action_log or FakeActionLog()
     case = SendChatMessageUseCase(
+        action_drafts=FakeActionDrafts(),
         agent_model=model,
         tool_registry=registry(),
         chat_messages=chat_messages,

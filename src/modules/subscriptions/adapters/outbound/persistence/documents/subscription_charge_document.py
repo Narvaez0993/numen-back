@@ -14,7 +14,7 @@ class SubscriptionChargeDocument(Document):
     subscription_id: str
     # The day it is due — a date, so it matches the movement's `occurred_on`.
     due_on: str
-    amount: int
+    amount: int | None = None
     currency: str
     status: str
     opened_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

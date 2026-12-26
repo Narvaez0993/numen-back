@@ -56,6 +56,18 @@ class UpdateSubscriptionUseCase:
         return SubscriptionDTO.from_domain(updated, input_dto.today)
 
     @staticmethod
+    def _amount(current: Subscription, input_dto: UpdateSubscriptionInputDTO) -> int | None:
+        if input_dto.amount is not None:
+            return ensure_amount(input_dto.amount)
+        return None if input_dto.clear_amount else current.amount
+
+    @staticmethod
+    def _category(current: Subscription, input_dto: UpdateSubscriptionInputDTO) -> str | None:
+        if input_dto.category_id is not None:
+            return input_dto.category_id
+        return None if input_dto.clear_category else current.category_id
+
+    @staticmethod
     def _patch(current: Subscription, input_dto: UpdateSubscriptionInputDTO) -> Subscription:
         source = current.source
         if input_dto.source_type is not None or input_dto.source_id is not None:
@@ -66,9 +78,7 @@ class UpdateSubscriptionUseCase:
 
         return current.with_changes(
             name=current.name if input_dto.name is None else clean_name(input_dto.name),
-            amount=(
-                current.amount if input_dto.amount is None else ensure_amount(input_dto.amount)
-            ),
+            amount=UpdateSubscriptionUseCase._amount(current, input_dto),
             frequency=(
                 current.frequency
                 if input_dto.frequency is None
@@ -80,9 +90,7 @@ class UpdateSubscriptionUseCase:
                 else ensure_charge_date(input_dto.first_charge_on)
             ),
             source=source,
-            category_id=(
-                current.category_id if input_dto.category_id is None else input_dto.category_id
-            ),
+            category_id=UpdateSubscriptionUseCase._category(current, input_dto),
             icon=current.icon if input_dto.icon is None else ensure_icon(input_dto.icon),
             color=current.color if input_dto.color is None else ensure_color(input_dto.color),
             active=current.active if input_dto.active is None else input_dto.active,

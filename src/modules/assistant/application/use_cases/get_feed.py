@@ -27,7 +27,10 @@ from src.modules.assistant.application.ports.budgets_reader import BudgetsReader
 from src.modules.assistant.application.ports.categories_reader import CategoriesReader
 from src.modules.assistant.application.ports.insight_dismissals import InsightDismissals
 from src.modules.assistant.application.ports.movements_reader import MovementsReader
-from src.modules.assistant.application.ports.subscriptions_reader import SubscriptionsReader
+from src.modules.assistant.application.ports.subscriptions_reader import (
+    SubscriptionsReader,
+    with_amount,
+)
 from src.modules.assistant.domain.entities.agent_output import (
     MONTHLY_SUMMARY,
     WEEKLY_REVIEW,
@@ -154,7 +157,8 @@ class GetAssistantFeedUseCase:
                 due_on=charge.due_on,
                 charge_id=charge.charge_id,
             )
-            for charge in charges
+            for charge in with_amount(charges)
+            if charge.amount is not None
         ]
 
     async def _uncategorized(self, input_dto: FeedInputDTO) -> list[InsightDTO]:

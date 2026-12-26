@@ -31,6 +31,13 @@ _TODAY_TITLE: dict[str, dict[str, str]] = {
     ES: {"subscription": "¿{name} ya te cobró?", "loan": "Hoy se paga {name}"},
     EN: {"subscription": "Did {name} charge you yet?", "loan": "{name} is due today"},
 }
+# No amount means a bill the person pays themselves (nobody knows the number until
+# it arrives), so its day reads as a nudge and asks for the amount afterwards.
+_NO_AMOUNT_TODAY_TITLE = {ES: "Hoy se paga {name}", EN: "{name} is due today"}
+_NO_AMOUNT_TODAY_BODY = {
+    ES: "Cuando lo pagues, anota cuánto fue.",
+    EN: "Once you pay it, log how much it was.",
+}
 _SEVERAL_TITLE = {ES: "Tienes {n} pagos cerca", EN: "You have {n} payments coming up"}
 _MORE = {ES: "y {k} más", EN: "and {k} more"}
 
@@ -47,7 +54,9 @@ def _lang(language: str) -> str:
 
 def _amount(item: DueItem, lang: str) -> str:
     """Empty when there is nothing to state: "$0" would read as a mistake."""
-    return format_money(item.amount, item.currency, lang) if item.amount > 0 else ""
+    if item.amount is None or item.amount <= 0:
+        return ""
+    return format_money(item.amount, item.currency, lang)
 
 
 def _line(item: DueItem, lang: str) -> str:
@@ -60,6 +69,11 @@ def compose_reminder(items: list[DueItem], language: str) -> ReminderMessage:
     lang = _lang(language)
     if len(items) == 1:
         item = items[0]
+        if item.amount is None and item.days_ahead == 0:
+            return ReminderMessage(
+                title=_NO_AMOUNT_TODAY_TITLE[lang].format(name=item.name),
+                body=_NO_AMOUNT_TODAY_BODY[lang],
+            )
         template = (
             _TODAY_TITLE[lang][item.kind]
             if item.days_ahead == 0

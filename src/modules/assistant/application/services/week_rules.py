@@ -94,6 +94,7 @@ def per_day_budget(
     """`(free - charges due until `until`) / days left`, today included, floored at 0:
     a negative "per day" is not a thing. Rounded down to a figure a person says out loud
     ($68.132 → $68.000): a little under is the safe side of a daily allowance."""
-    due = sum(c.amount for c in charges if c.due_on <= until)
+    # A charge with no amount (a reminder only) reserves nothing.
+    due = sum(c.amount or 0 for c in charges if c.due_on <= until)
     days_left = days_between(today, until)
     return round_to_nice_down(max(0, (free_balance - due) // days_left))

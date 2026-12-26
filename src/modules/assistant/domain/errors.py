@@ -96,6 +96,29 @@ class DebtPaymentTargetRequiredError(ValidationError):
         super().__init__("A debt payment has to name the debt it pays down")
 
 
+class ActionDraftIncompleteError(ValidationError):
+    """Confirmed around a question the card was supposed to ask."""
+
+    code: ClassVar[str] = "assistant.action_draft_incomplete"
+
+    def __init__(self, missing: tuple[str, ...]) -> None:
+        super().__init__(f"Still missing: {', '.join(missing)}")
+        self.missing = missing
+
+
+class ActionDraftInvalidOverrideError(ValidationError):
+    code: ClassVar[str] = "assistant.action_draft_invalid_override"
+
+
+class ActionNotSupportedError(ValidationError):
+    """A stored draft names something no module can do (any more)."""
+
+    code: ClassVar[str] = "assistant.action_not_supported"
+
+    def __init__(self, entity: str, action: str) -> None:
+        super().__init__(f"Cannot {action} a {entity} from here")
+
+
 class DraftSourceRequiredError(ValidationError):
     code: ClassVar[str] = "assistant.draft_source_required"
 

@@ -122,7 +122,7 @@ class WeeklyFacts:
         """Charges still queued THIS month (pending/scheduled only — settled money
         already lives inside `month_to_date.expense_total`, never count it twice)."""
         month_last = month_bounds(self.today[:7])[1] if self.today else ""
-        return sum(c.amount for c in self.charges if c.due_on <= month_last)
+        return sum(c.amount or 0 for c in self.charges if c.due_on <= month_last)
 
     @property
     def category_icons(self) -> Mapping[str, str]:

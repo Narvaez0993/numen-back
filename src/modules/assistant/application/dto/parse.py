@@ -2,6 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from src.modules.assistant.application.dto.action_draft import ActionDraftDTO
 from src.modules.assistant.application.dto.chat import UsageOutputDTO
 from src.modules.assistant.application.dto.debt_draft import DebtDraftDTO
 from src.modules.assistant.application.dto.draft import DraftDTO
@@ -27,6 +28,9 @@ class ParseCaptureOutputDTO(BaseModel):
 
     drafts: list[DraftDTO]
     debt_drafts: list[DebtDraftDTO] = []
+    action_drafts: list[ActionDraftDTO] = []
+    """"Recuérdame pagar el internet los 10" is neither of the two above: it is
+    something to DO in the app (here, a recurring payment), waiting for a yes."""
     clarification: str | None
     notice: str | None = None
     """Set when the capture understood SOME of what was said and lost the rest —

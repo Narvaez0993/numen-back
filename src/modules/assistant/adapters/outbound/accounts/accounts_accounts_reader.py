@@ -44,7 +44,14 @@ class AccountsAccountsReader:
                 for a in output.accounts
             ),
             credit_cards=tuple(
-                CreditCardView(id=c.id, name=c.name, debt=c.debt, limit=c.limit)
+                CreditCardView(
+                    id=c.id,
+                    name=c.name,
+                    debt=c.debt,
+                    limit=c.limit,
+                    cutoff_day=c.cutoff_day,
+                    due_day=c.due_day,
+                )
                 for c in output.credit_cards
             ),
         )

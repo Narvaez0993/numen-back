@@ -8,7 +8,8 @@ from src.modules.subscriptions.domain.entities.subscription import MAX_NAME_LENG
 
 class CreateSubscriptionRequest(BaseModel):
     name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
-    amount: int = Field(gt=0)
+    amount: int | None = Field(default=None, gt=0)
+    """Absent or `null`: the amount is not known, so it only reminds."""
     frequency: str
     first_charge_on: str
     """The anchor date (`YYYY-MM-DD`). May be in the future (it starts next month)
@@ -25,7 +26,10 @@ class CreateSubscriptionRequest(BaseModel):
 
 
 class UpdateSubscriptionRequest(BaseModel):
-    """Absent keys keep their stored value. `active: false` pauses the charges."""
+    """Absent keys keep their stored value. `active: false` pauses the charges.
+
+    `amount` is the one key where an explicit `null` means something: it forgets the
+    amount ("I do not know how much it is any more")."""
 
     name: str | None = Field(default=None, min_length=1, max_length=MAX_NAME_LENGTH)
     amount: int | None = Field(default=None, gt=0)
@@ -43,7 +47,8 @@ class UpdateSubscriptionRequest(BaseModel):
 class SubscriptionResponse(BaseModel):
     id: str
     name: str
-    amount: int
+    amount: int | None
+    """`null`: no amount, it only reminds."""
     currency: str
     frequency: str
     first_charge_on: str
@@ -63,6 +68,7 @@ class SubscriptionsOverviewResponse(BaseModel):
     subscriptions: list[SubscriptionResponse]
     monthly: int
     """Every frequency normalised to a month (weekly 52/12, yearly /12), paused ones
-    excluded: what you pay is what is running."""
+    excluded: what you pay is what is running. The ones without an amount add
+    nothing."""
     yearly: int
     count: int

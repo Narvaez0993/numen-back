@@ -27,6 +27,7 @@ from src.modules.subscriptions.application.use_cases.settle_unconfirmed_charges 
 from src.modules.subscriptions.application.use_cases.skip_charge import SkipChargeUseCase
 from src.modules.subscriptions.domain.errors import (
     ChargeAlreadySettledError,
+    ChargeAmountRequiredError,
     ChargeNotFoundError,
 )
 from src.modules.subscriptions.domain.schedule import CONFIRMATION_WINDOW_HOURS
@@ -328,3 +329,58 @@ async def test_the_pending_list_is_scoped_and_filtered() -> None:
     assert len(everything.charges) == 2
     assert [c.due_on for c in everything.charges] == ["2026-07-24", "2026-07-26"]
     assert len(pending.charges) == 1
+
+
+# ── no amount: never registered on its own ───────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_a_charge_without_an_amount_opens_and_is_never_registered_on_its_own() -> None:
+    """Registering on silence is acceptable because the amount is known. Without one
+    there is nothing honest to register, so it waits for the person however long."""
+    sub = subscription(
+        name="Internet",
+        amount=None,
+        first_charge_on=A_WEEK_BEFORE,
+        frequency="weekly",
+        created_at=FIXED_NOW - timedelta(days=30),
+    )
+    silent = charge(
+        user_id=sub.user_id,
+        subscription_id=sub.id,
+        due_on=A_WEEK_BEFORE,
+        amount=None,
+        opened_at=FIXED_NOW - timedelta(hours=CONFIRMATION_WINDOW_HOURS + 100),
+    )
+    app = wire(subscriptions=[sub], charges=[silent])
+
+    assert await app["open"].execute() == 1
+    assert app["charge_repo"].charges[-1].amount is None
+    assert await app["settle"].execute() == 0
+
+    assert app["recorder"].recorded == []
+    assert all(c.status == "pending" for c in app["charge_repo"].charges)
+
+
+@pytest.mark.asyncio
+async def test_confirming_a_charge_without_an_amount_needs_one() -> None:
+    sub = subscription(name="Internet", amount=None)
+    pending = charge(user_id=sub.user_id, subscription_id=sub.id, amount=None)
+    app = wire(subscriptions=[sub], charges=[pending])
+
+    with pytest.raises(ChargeAmountRequiredError) as refusal:
+        await app["confirm"].execute(
+            SettleChargeInputDTO(user_id=sub.user_id, charge_id=pending.id)
+        )
+    assert refusal.value.code == "subscriptions.charge_amount_required"
+    assert app["recorder"].recorded == []
+    assert app["charge_repo"].charges[0].status == "pending"
+
+    output = await app["confirm"].execute(
+        SettleChargeInputDTO(user_id=sub.user_id, charge_id=pending.id, amount=84_300)
+    )
+
+    assert (output.status, output.amount) == ("confirmed", 84_300)
+    assert len(app["recorder"].recorded) == 1
+    # What this bill cost says nothing about the next one: the subscription stays open.
+    assert app["subs_repo"].subscriptions[0].amount is None

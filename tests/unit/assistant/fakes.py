@@ -17,6 +17,7 @@ from src.modules.assistant.application.ports.accounts_reader import (
     AccountView,
     CreditCardView,
 )
+from src.modules.assistant.application.ports.action_executor import ActionCommand
 from src.modules.assistant.application.ports.action_log import ActionLogEntry
 from src.modules.assistant.application.ports.agent_model import (
     ZERO_USAGE,
@@ -40,6 +41,7 @@ from src.modules.assistant.application.ports.debts_reader import (
     PersonView,
 )
 from src.modules.assistant.application.ports.goals_reader import GoalView
+from src.modules.assistant.application.ports.loans_reader import LoansView, LoanView
 from src.modules.assistant.application.ports.movement_recorder import RecordedMovement
 from src.modules.assistant.application.ports.movements_reader import (
     DaySpendView,
@@ -48,6 +50,9 @@ from src.modules.assistant.application.ports.movements_reader import (
     MovementView,
     PeriodSummaryView,
 )
+from src.modules.assistant.application.ports.reminder_settings_reader import (
+    ReminderSettingsView,
+)
 from src.modules.assistant.application.ports.subscriptions_reader import (
     SubscriptionsView,
     UpcomingChargeView,
@@ -55,6 +60,7 @@ from src.modules.assistant.application.ports.subscriptions_reader import (
 from src.modules.assistant.application.ports.usage_counters import UsageView
 from src.modules.assistant.application.pricing import ModelPricing, PlanLimits
 from src.modules.assistant.application.services.tool_registry import ToolRegistry
+from src.modules.assistant.domain.entities.action_draft import ActionDraft
 from src.modules.assistant.domain.entities.agent_output import (
     MONTHLY_SUMMARY,
     PLAY_PROPOSED,
@@ -231,6 +237,77 @@ class FakeDebtDrafts:
         return tuple(
             d for i in draft_ids if (d := self.by_id.get(i)) is not None and d.user_id == user_id
         )
+
+
+class FakeActionDrafts:
+    def __init__(self, drafts: list[ActionDraft] | None = None) -> None:
+        self.by_id: dict[str, ActionDraft] = {d.id: d for d in drafts or []}
+        self.saved: list[ActionDraft] = []
+        self.claimed: set[str] = set()
+
+    async def claim(self, user_id: UUID, draft_id: str) -> bool:
+        draft = await self.find(user_id, draft_id)
+        if draft is None or not draft.pending or draft_id in self.claimed:
+            return False
+        self.claimed.add(draft_id)
+        return True
+
+    async def release(self, user_id: UUID, draft_id: str) -> None:
+        self.claimed.discard(draft_id)
+
+    async def save(self, draft: ActionDraft) -> None:
+        self.by_id[draft.id] = draft
+        self.saved.append(draft)
+
+    async def save_many(self, drafts: Sequence[ActionDraft]) -> None:
+        for draft in drafts:
+            await self.save(draft)
+
+    async def find(self, user_id: UUID, draft_id: str) -> ActionDraft | None:
+        draft = self.by_id.get(draft_id)
+        return draft if draft is not None and draft.user_id == user_id else None
+
+    async def find_many(self, user_id: UUID, draft_ids: Sequence[str]) -> tuple[ActionDraft, ...]:
+        return tuple(
+            d for i in draft_ids if (d := self.by_id.get(i)) is not None and d.user_id == user_id
+        )
+
+
+class FakeActionExecutor:
+    """Stands in for the modules. Records every command, and can refuse like a
+    module would (a plan limit, a rule of its own)."""
+
+    def __init__(self, refuse_with: Exception | None = None) -> None:
+        self.commands: list[ActionCommand] = []
+        self.refuse_with = refuse_with
+
+    async def execute(self, command: ActionCommand) -> str | None:
+        if self.refuse_with is not None:
+            raise self.refuse_with
+        self.commands.append(command)
+        if command.action in ("delete", "remove") or command.entity == "reminder_settings":
+            return None
+        return command.target_id or f"{command.entity}-new"
+
+
+class FakeLoansReader:
+    def __init__(self, loans: tuple[LoanView, ...] = ()) -> None:
+        self.loans = loans
+
+    async def snapshot(self, user_id: UUID) -> LoansView:
+        return LoansView(
+            loans=self.loans,
+            balance_total=sum(loan.balance for loan in self.loans),
+            monthly_payment_total=sum(loan.monthly_payment for loan in self.loans),
+        )
+
+
+class FakeReminderSettingsReader:
+    def __init__(self, view: ReminderSettingsView | None = None) -> None:
+        self.view = view or ReminderSettingsView(enabled=True, hour=8, default_remind="day_before")
+
+    async def settings(self, user_id: UUID) -> ReminderSettingsView:
+        return self.view
 
 
 class FakeDebtRecorder:
@@ -413,15 +490,17 @@ class FakeMovementRecorder:
         return RecordedMovement(movement_id=f"mov-{len(self.recorded)}")
 
 
-def registry(accounts: Any | None = None, debts: Any | None = None) -> ToolRegistry:
+def registry(accounts: Any | None = None, debts: Any | None = None, **readers: Any) -> ToolRegistry:
     return ToolRegistry(
         accounts=accounts or FakeAccountsReader(),
-        movements=FakeMovementsReader(),
-        budgets=FakeBudgetsReader(),
-        goals=FakeGoalsReader(),
+        movements=readers.get("movements") or FakeMovementsReader(),
+        budgets=readers.get("budgets") or FakeBudgetsReader(),
+        goals=readers.get("goals") or FakeGoalsReader(),
         debts=debts or FakeDebtsReader(),
-        subscriptions=FakeSubscriptionsReader(),
+        subscriptions=readers.get("subscriptions") or FakeSubscriptionsReader(),
         categories=FakeCategoriesReader(),
+        loans=readers.get("loans") or FakeLoansReader(),
+        reminders=readers.get("reminders") or FakeReminderSettingsReader(),
     )
 
 

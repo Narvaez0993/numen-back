@@ -19,7 +19,8 @@ class UpcomingChargeDTO(BaseModel):
 
     subscription_id: str
     charge_on: str
-    amount: int
+    amount: int | None
+    """`None` when the subscription has no amount: it only reminds."""
     status: str
     """`pending` — due and awaiting confirmation — or `scheduled` for a future date."""
     charge_id: str | None

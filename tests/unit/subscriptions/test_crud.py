@@ -319,3 +319,67 @@ def test_a_subscription_stored_before_reminders_existed_reads_as_the_day_before(
     code that builds a subscription without saying is left without a notice."""
     assert subscription().with_changes().remind == "day_before"
     assert SubscriptionDocument.model_fields["remind"].default == "day_before"
+
+
+# ── no amount: a bill that only reminds ──────────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_a_subscription_can_be_created_without_an_amount() -> None:
+    """ "Recuérdame pagar el internet los 10": the number is not known until the bill
+    arrives, and asking for one would only produce a made-up figure."""
+    repo, create, _, _, _ = build()
+
+    output = await create.execute(create_input(name="Internet", amount=None))
+
+    assert output.amount is None
+    assert output.next_charge_on == "2026-07-28"
+    assert repo.subscriptions[0].amount is None
+
+
+@pytest.mark.asyncio
+async def test_an_amount_can_be_set_later_and_cleared_again() -> None:
+    user_id = uuid4()
+    repo, create, update, _, _ = build()
+    created = await create.execute(create_input(user_id=user_id, amount=None))
+
+    def patch(**changes: object) -> UpdateSubscriptionInputDTO:
+        return UpdateSubscriptionInputDTO(
+            user_id=user_id,
+            currency=CURRENCY,
+            today=TODAY,
+            subscription_id=created.id,
+            **changes,  # type: ignore[arg-type]
+        )
+
+    assert (await update.execute(patch(amount=95_000))).amount == 95_000
+    # Saying nothing about the amount leaves it alone…
+    assert (await update.execute(patch(name="Internet hogar"))).amount == 95_000
+    # …and clearing it is its own, explicit, answer.
+    assert (await update.execute(patch(clear_amount=True))).amount is None
+    assert repo.subscriptions[0].amount is None
+
+
+@pytest.mark.asyncio
+async def test_the_totals_skip_what_has_no_amount() -> None:
+    user_id = uuid4()
+    repo = FakeSubscriptionRepository(
+        [
+            subscription(user_id=user_id, amount=30_900, frequency="monthly"),
+            subscription(user_id=user_id, name="Internet", amount=None, frequency="monthly"),
+            subscription(user_id=user_id, name="Predial", amount=None, frequency="yearly"),
+        ]
+    )
+    _, _, _, _, list_subs = build(repo)
+
+    output = await list_subs.execute(
+        ListSubscriptionsInputDTO(user_id=user_id, currency=CURRENCY, today=TODAY)
+    )
+
+    assert len(output.subscriptions) == 3
+    assert output.count == 3
+    assert (output.monthly, output.yearly) == (30_900, 370_800)
+
+
+def test_a_subscription_stored_before_amounts_were_optional_still_reads() -> None:
+    assert SubscriptionDocument.model_fields["amount"].default is None

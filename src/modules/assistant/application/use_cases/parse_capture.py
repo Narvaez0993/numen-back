@@ -2,7 +2,7 @@
 
 This is the chat loop's little sibling — same system prompt, same toolset (so
 the cached prefix is byte-identical and the margin holds), but capture-shaped:
-the first call FORCES `stage_movement_draft`, a second free call lets the model
+the first call FORCES a tool (any of the stage tools), a second free call lets the model
 self-correct or ask, and a forced `respond_with_blocks` closes with the
 question when there is one. No chat message is written — the sheet is the quiet
 shortcut; the thread stays a conversation.
@@ -12,11 +12,12 @@ call, a successful stage commits draft + counter atomically, and a
 clarification charges nothing (a question is not a captured movement).
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Final
 
 from pydantic import ValidationError as PydanticValidationError
 
+from src.modules.assistant.application.dto.action_draft import ActionDraftDTO
 from src.modules.assistant.application.dto.blocks import RespondWithBlocksInput, TextBlock
 from src.modules.assistant.application.dto.chat import (
     CounterDTO,
@@ -30,6 +31,9 @@ from src.modules.assistant.application.dto.parse import (
     ParseCaptureOutputDTO,
 )
 from src.modules.assistant.application.ports.accounts_reader import AccountsReader
+from src.modules.assistant.application.ports.action_draft_repository import (
+    ActionDraftRepository,
+)
 from src.modules.assistant.application.ports.action_log import ActionLog, ActionLogEntry
 from src.modules.assistant.application.ports.agent_model import (
     FORCE_ANY_TOOL,
@@ -54,6 +58,7 @@ from src.modules.assistant.application.services.tool_registry import (
     ToolContext,
     ToolRegistry,
 )
+from src.modules.assistant.domain.entities.action_draft import ActionDraft
 from src.modules.assistant.domain.entities.debt_draft import DebtDraft
 from src.modules.assistant.domain.entities.movement_draft import MovementDraft
 from src.modules.assistant.domain.errors import (
@@ -83,6 +88,21 @@ class _Dropped:
 
 
 @dataclass
+class _Capture:
+    """What one capture produced: drafts of any kind, or one question — never both."""
+
+    drafts: list[MovementDraft] = field(default_factory=list)
+    debt_drafts: list[DebtDraft] = field(default_factory=list)
+    action_drafts: list[ActionDraft] = field(default_factory=list)
+    clarification: str | None = None
+    dropped: _Dropped | None = None
+
+    @property
+    def count(self) -> int:
+        return len(self.drafts) + len(self.debt_drafts) + len(self.action_drafts)
+
+
+@dataclass
 class _Tally:
     usage: TokenUsage = ZERO_USAGE
     calls: int = 0
@@ -106,6 +126,7 @@ class ParseCaptureUseCase:
     plan_limits: PlanLimits
     pricing: ModelPricing
     model_name: str
+    action_drafts: ActionDraftRepository
 
     async def execute(self, input_dto: ParseCaptureInputDTO) -> ParseCaptureOutputDTO:
         period = input_dto.today[:7]
@@ -127,7 +148,7 @@ class ParseCaptureUseCase:
 
         tally = _Tally()
         try:
-            drafts, debt_drafts, clarification, dropped = await self._run_loop(
+            capture = await self._run_loop(
                 input_dto, transcript, tally, registrations_limit, usage_before
             )
         except (AgentUnavailableError, AgentProtocolError):
@@ -137,14 +158,17 @@ class ParseCaptureUseCase:
         # One capture can hold several things, and each one is a registration: the
         # quota counts what the user recorded, not how many times they spoke. A debt
         # counts the same as a movement — it is the same act of capturing.
-        consumed = len(drafts) + len(debt_drafts)
+        # — and so does a recurring payment — it is the same act of capturing.
+        drafts, debt_drafts = capture.drafts, capture.debt_drafts
+        action_drafts = capture.action_drafts
+        clarification, dropped = capture.clarification, capture.dropped
+        consumed = capture.count
         if consumed:
-            captured = list(drafts)
-            captured_debts = list(debt_drafts)
 
             async def commit() -> None:
-                await self.drafts.save_many(captured)
-                await self.debt_drafts.save_many(captured_debts)
+                await self.drafts.save_many(drafts)
+                await self.debt_drafts.save_many(debt_drafts)
+                await self.action_drafts.save_many(action_drafts)
                 await self.usage_counters.consume(
                     input_dto.user_id, period, registrations=consumed, messages=0
                 )
@@ -156,6 +180,7 @@ class ParseCaptureUseCase:
         return ParseCaptureOutputDTO(
             drafts=[DraftDTO.from_domain(staged) for staged in drafts],
             debt_drafts=[DebtDraftDTO.from_domain(staged) for staged in debt_drafts],
+            action_drafts=[ActionDraftDTO.from_domain(staged) for staged in action_drafts],
             clarification=clarification,
             notice=(
                 prompt_builder.dropped_text(input_dto.language, dropped.count, quota=dropped.quota)
@@ -181,7 +206,7 @@ class ParseCaptureUseCase:
         tally: _Tally,
         registrations_limit: int,
         usage_before: UsageView,
-    ) -> tuple[list[MovementDraft], list[DebtDraft], str | None, _Dropped | None]:
+    ) -> _Capture:
         system = prompt_builder.system_for(input_dto.language)
         specs = self.tool_registry.specs()
         context = ToolContext(
@@ -209,7 +234,7 @@ class ParseCaptureUseCase:
 
             final_call = next((c for c in turn.tool_calls if c.name == RESPOND_TOOL), None)
             if final_call is not None:
-                return [], [], _clarification_from(final_call, input_dto.language), None
+                return _Capture(clarification=_clarification_from(final_call, input_dto.language))
 
             # One capture can hold several movements ("10 mil en café, 5 mil en
             # papitas"), and the model stages them as parallel calls in one turn.
@@ -218,6 +243,7 @@ class ParseCaptureUseCase:
             if stage_calls:
                 staged: list[MovementDraft] = []
                 staged_debts: list[DebtDraft] = []
+                staged_actions: list[ActionDraft] = []
                 results: list[ToolResult] = []
                 dropped = 0
                 quota_hit = False
@@ -226,13 +252,22 @@ class ParseCaptureUseCase:
                     # everything staged earlier in this same turn, of either kind.
                     outcome = await self.tool_registry.execute(
                         call,
-                        replace(context, staged_count=len(staged) + len(staged_debts)),
+                        replace(
+                            context,
+                            staged_count=len(staged) + len(staged_debts) + len(staged_actions),
+                        ),
                     )
                     if outcome.draft is not None:
                         staged.append(outcome.draft)
                     if outcome.debt_draft is not None:
                         staged_debts.append(outcome.debt_draft)
-                    if outcome.draft is None and outcome.debt_draft is None:
+                    if outcome.action_draft is not None:
+                        staged_actions.append(outcome.action_draft)
+                    if (
+                        outcome.draft is None
+                        and outcome.debt_draft is None
+                        and outcome.action_draft is None
+                    ):
                         dropped += 1
                         quota_hit = quota_hit or _QUOTA_ERROR in outcome.content
                     results.append(
@@ -242,16 +277,16 @@ class ParseCaptureUseCase:
                             is_error=outcome.is_error,
                         )
                     )
-                if staged or staged_debts:
+                if staged or staged_debts or staged_actions:
                     # Partial success used to return here as if it were total, and
                     # the failed calls died with it. Someone who said three things
                     # got one card and no reason for the other two — the app losing
                     # words it heard, silently. What was dropped is said out loud.
-                    return (
-                        staged,
-                        staged_debts,
-                        None,
-                        _Dropped(count=dropped, quota=quota_hit) if dropped else None,
+                    return _Capture(
+                        drafts=staged,
+                        debt_drafts=staged_debts,
+                        action_drafts=staged_actions,
+                        dropped=_Dropped(count=dropped, quota=quota_hit) if dropped else None,
                     )
                 transcript.append(_assistant_turn(turn))
                 transcript.append(_tool_results_for(turn.tool_calls, results))
@@ -274,16 +309,19 @@ class ParseCaptureUseCase:
 
             text = turn.text.strip()
             if text:
-                return [], [], text[:280], None
+                return _Capture(clarification=text[:280])
             transcript.append(_assistant_turn(turn))
             transcript.append(
                 ModelMessage(
                     role="user",
-                    text="Stage the movement or the debt, or ask your one question.",
+                    text=(
+                        "Stage the movement, the debt or the recurring payment, or ask "
+                        "your one question."
+                    ),
                 )
             )
 
-        return [], [], prompt_builder.fallback_text(input_dto.language), None
+        return _Capture(clarification=prompt_builder.fallback_text(input_dto.language))
 
     async def _build_context(
         self, input_dto: ParseCaptureInputDTO, usage: UsageView, registrations_limit: int

@@ -10,7 +10,8 @@ class UpcomingChargeView:
 
     subscription_id: str
     charge_on: str
-    amount: int
+    amount: int | None
+    """`None`: the subscription has no amount, it only reminds."""
     status: str
     charge_id: str | None
 

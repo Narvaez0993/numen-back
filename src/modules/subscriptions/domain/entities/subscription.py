@@ -41,14 +41,17 @@ class Subscription:
     charge, so the day of the month would slowly stop matching the real one. Every
     charge date is derived from the anchor — see `schedule.py`.
 
-    `amount` is positive, in the minor unit of `currency`. `active=False` is the
+    `amount` is positive, in the minor unit of `currency`, or `None` when the person
+    does not know it (a bill that changes every month): then the subscription only
+    reminds, and its charge asks for the amount when it is confirmed.
+    `active=False` is the
     pause: it stops opening charges without losing the subscription's history.
     """
 
     id: str
     user_id: UUID
     name: str
-    amount: int
+    amount: int | None
     currency: str
     frequency: Frequency
     first_charge_on: str
@@ -68,7 +71,7 @@ class Subscription:
         *,
         user_id: UUID,
         name: str,
-        amount: int,
+        amount: int | None,
         currency: str,
         frequency: Frequency,
         first_charge_on: str,

@@ -15,6 +15,7 @@ from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
 
+from src.modules.assistant.application.dto.action_draft import ActionDraftDTO
 from src.modules.assistant.application.dto.debt_draft import DebtDraftDTO
 from src.modules.assistant.application.dto.draft import DraftDTO
 
@@ -23,13 +24,19 @@ from src.modules.assistant.application.dto.draft import DraftDTO
 # style problem, it is a phishing surface — hence allowlist, not convention.
 NAVIGATE_ROUTES: Final[tuple[str, ...]] = (
     "/accounts",
+    "/bank-notices",
     "/budgets",
     "/categories",
+    "/detected",
     "/deudas",
     "/goals",
+    "/loans",
+    "/loans/new",
     "/movements",
+    "/payment-reminders",
     "/plan",
     "/profile",
+    "/resumenes",
     "/subscriptions",
 )
 
@@ -107,8 +114,25 @@ class DebtDraftRefBlock(BaseModel):
     debt_draft_id: str = Field(min_length=1, max_length=64)
 
 
+class ActionDraftRefBlock(BaseModel):
+    """Something the user asked to DO in the app (create a category, pause a payment,
+    raise a cap…), waiting for a yes. One type for all of them: the draft it points
+    at says which thing and which action."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["action_draft"]
+    action_draft_id: str = Field(min_length=1, max_length=64)
+
+
 LlmBlock = Annotated[
-    TextBlock | StatBlock | ChartBlock | NavigateBlock | DraftRefBlock | DebtDraftRefBlock,
+    TextBlock
+    | StatBlock
+    | ChartBlock
+    | NavigateBlock
+    | DraftRefBlock
+    | DebtDraftRefBlock
+    | ActionDraftRefBlock,
     Field(discriminator="type"),
 ]
 
@@ -141,7 +165,22 @@ class DebtDraftBlock(BaseModel):
     debt_draft: DebtDraftDTO
 
 
+class ActionDraftBlock(BaseModel):
+    """The hydrated twin of `ActionDraftRefBlock` — HTTP responses only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["action_draft"]
+    action_draft: ActionDraftDTO
+
+
 ApiBlock = Annotated[
-    TextBlock | StatBlock | ChartBlock | NavigateBlock | DraftBlock | DebtDraftBlock,
+    TextBlock
+    | StatBlock
+    | ChartBlock
+    | NavigateBlock
+    | DraftBlock
+    | DebtDraftBlock
+    | ActionDraftBlock,
     Field(discriminator="type"),
 ]

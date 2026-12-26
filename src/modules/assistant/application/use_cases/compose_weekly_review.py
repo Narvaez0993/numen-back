@@ -22,7 +22,10 @@ from src.modules.assistant.application.ports.budgets_reader import BudgetsReader
 from src.modules.assistant.application.ports.categories_reader import CategoriesReader
 from src.modules.assistant.application.ports.goals_reader import GoalsReader
 from src.modules.assistant.application.ports.movements_reader import MovementsReader
-from src.modules.assistant.application.ports.subscriptions_reader import SubscriptionsReader
+from src.modules.assistant.application.ports.subscriptions_reader import (
+    SubscriptionsReader,
+    with_amount,
+)
 from src.modules.assistant.application.ports.users_reader import UserView
 from src.modules.assistant.application.services.story_io import read_expenses, to_play
 from src.modules.assistant.application.services.week_rules import money_horizon
@@ -84,8 +87,10 @@ class ComposeWeeklyReviewUseCase:
         month_rows = await read_expenses(self.movements_reader, user.user_id, month_first, today)
         month_incomes = await self.movements_reader.list(user.user_id, month_first, today, "income")
         until = money_horizon(today, month_incomes)
-        charges = await self.subscriptions_reader.upcoming_charges(
-            user.user_id, user.currency, today, until, CHARGES_LIMIT
+        charges = with_amount(
+            await self.subscriptions_reader.upcoming_charges(
+                user.user_id, user.currency, today, until, CHARGES_LIMIT
+            )
         )
         categories = await self.categories_reader.all(user.user_id)
         budgets = await self.budgets_reader.snapshot(user.user_id, user.currency, today)

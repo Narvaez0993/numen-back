@@ -160,8 +160,22 @@ async def test_read_tools_mark_the_outcome_as_read() -> None:
 def test_the_toolset_is_fixed_and_ends_with_the_terminal_tool() -> None:
     specs = registry().specs()
     names = [spec.name for spec in specs]
-    assert len(names) == 14
+    assert len(names) == len(set(names)) == 28
     assert names[-1] == "respond_with_blocks"
     assert "stage_movement_draft" in names
     assert "stage_debt_draft" in names
     assert "stage_debt_payment_draft" in names
+    assert {name for name in names if name.startswith("manage_")} == {
+        "manage_subscription",
+        "manage_category",
+        "manage_account",
+        "manage_credit_card",
+        "manage_pocket",
+        "manage_budget",
+        "manage_goal",
+        "manage_loan",
+        "manage_movement",
+        "manage_reminder_settings",
+        "manage_debt",
+    }
+    assert {"search_movements", "get_loans_snapshot", "get_reminder_settings"} <= set(names)
